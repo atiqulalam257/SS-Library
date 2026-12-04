@@ -1,8 +1,10 @@
-// Compact monthly collection dashboard: six-month picker, single-row summary,
-// and efficient rendering of only the selected month's collection records.
+// Compact monthly collection dashboard: six-month picker, summarized totals,
+// payment-mode breakdown, and paginated collection rows for long months.
 (() => {
   const PAYMENT_KEY = "alamLibraryPayments";
   const MONTH_COUNT = 6;
+  const PAGE_SIZE = 25;
+  let currentPage = 0;
   const byId = id => document.getElementById(id);
   const monthKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
   const monthLabel = key => {
@@ -10,33 +12,44 @@
     return new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
   };
   const money = value => `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
   function readPayments() {
     try {
-      const parsed = JSON.parse(localStorage.getItem(PAYMENT_KEY) || "[]");
-      return Array.isArray(parsed) ? parsed : [];
+      const value = JSON.parse(localStorage.getItem(PAYMENT_KEY) || "[]");
+      return Array.isArray(value) ? value : [];
     } catch (error) {
       console.error("Could not read payment records", error);
       return [];
     }
   }
-  function monthOptions() {
+  function recentMonths() {
     const now = new Date();
-    return Array.from({ length: MONTH_COUNT }, (_, offset) =>
-      monthKey(new Date(now.getFullYear(), now.getMonth() - offset, 1))
-    );
+    return Array.from({ length: MONTH_COUNT }, (_, offset) => monthKey(new Date(now.getFullYear(), now.getMonth() - offset, 1)));
   }
-  function textCell(row, value, className = "") {
+  function addCell(row, value, className = "") {
     const cell = document.createElement("td");
     cell.textContent = String(value ?? "-");
     if (className) cell.className = className;
     row.appendChild(cell);
+  }
+  function ensurePager(tableBody) {
+    let pager = byId("collection-pagination");
+    if (!pager) {
+      pager = document.createElement("nav");
+      pager.id = "collection-pagination";
+      pager.className = "collection-pagination";
+      pager.setAttribute("aria-label", "Monthly collection pages");
+      const tableWrap = tableBody.closest(".table-wrap");
+      if (tableWrap) tableWrap.insertAdjacentElement("afterend", pager);
+    }
+    return pager;
   }
   function render() {
     const picker = byId("collection-month");
     const tbody = byId("collection-list");
     if (!picker || !tbody) return;
 
-    const options = monthOptions();
+    const options = recentMonths();
     const selected = options.includes(picker.value) ? picker.value : options[0];
     picker.replaceChildren(...options.map(key => new Option(monthLabel(key), key)));
     picker.value = selected;
@@ -46,51 +59,96 @@
       .sort((a, b) => String(b.paymentDate).localeCompare(String(a.paymentDate)) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
     const total = records.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
     const members = new Set(records.map(payment => String(payment.memberId ?? payment.memberName ?? "")).filter(Boolean));
+    const pageCount = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
+    currentPage = Math.min(currentPage, pageCount - 1);
+    const start = currentPage * PAGE_SIZE;
 
     const heading = byId("collection-heading");
     if (heading) heading.textContent = `Monthly Collection — ${monthLabel(selected)}`;
     const totalNode = byId("collection-total"); if (totalNode) totalNode.textContent = money(total);
     const countNode = byId("collection-count"); if (countNode) countNode.textContent = String(records.length);
-    const memberNode = byId("collection-members"); if (memberNode) memberNode.textContent = String(members.size);
+    const membersNode = byId("collection-members"); if (membersNode) membersNode.textContent = String(members.size);
 
     const modesBox = byId("collection-modes");
     if (modesBox) {
       const modes = new Map();
-      records.forEach(payment => { const mode = payment.mode || "Other"; modes.set(mode, (modes.get(mode) || 0) + (Number(payment.amount) || 0)); });
+      records.forEach(payment => {
+        const mode = payment.mode || "Other";
+        modes.set(mode, (modes.get(mode) || 0) + (Number(payment.amount) || 0));
+      });
       modesBox.replaceChildren();
-      if (!modes.size) modesBox.textContent = "No collection recorded for this month.";
-      else {
-        const title = document.createElement("strong"); title.textContent = "Payment modes"; modesBox.appendChild(title);
-        modes.forEach((amount, mode) => { const badge = document.createElement("span"); badge.className = "collection-mode-chip"; badge.textContent = `${mode}: ${money(amount)}`; modesBox.appendChild(badge); });
+      if (!modes.size) {
+        modesBox.textContent = "No collection recorded for this month.";
+      } else {
+        const title = document.createElement("strong");
+        title.textContent = "Payment modes";
+        modesBox.appendChild(title);
+        modes.forEach((amount, mode) => {
+          const chip = document.createElement("span");
+          chip.className = "collection-mode-chip";
+          chip.textContent = `${mode}: ${money(amount)}`;
+          modesBox.appendChild(chip);
+        });
       }
     }
 
     tbody.replaceChildren();
     const fragment = document.createDocumentFragment();
-    records.forEach(payment => {
+    records.slice(start, start + PAGE_SIZE).forEach(payment => {
       const row = document.createElement("tr");
-      textCell(row, payment.paymentDate);
-      textCell(row, payment.receiptNo || payment.id);
-      textCell(row, payment.memberName || "Member");
-      textCell(row, Array.isArray(payment.coveredMonths) ? payment.coveredMonths.join(", ") : `${payment.months || 0} month(s)`);
-      textCell(row, payment.mode || "-");
-      textCell(row, money(payment.amount), "amount-cell");
+      addCell(row, payment.paymentDate);
+      addCell(row, payment.receiptNo || payment.id);
+      addCell(row, payment.memberName || "Member");
+      addCell(row, Array.isArray(payment.coveredMonths) ? payment.coveredMonths.join(", ") : `${payment.months || 0} month(s)`);
+      addCell(row, payment.mode || "-");
+      addCell(row, money(payment.amount), "amount-cell");
       const action = document.createElement("td");
-      const button = document.createElement("button"); button.type = "button"; button.className = "small-btn"; button.textContent = "Receipt";
-      button.addEventListener("click", () => { if (typeof window.generateReceipt === "function") window.generateReceipt(payment); });
-      action.appendChild(button); row.appendChild(action); fragment.appendChild(row);
+      const receiptButton = document.createElement("button");
+      receiptButton.type = "button";
+      receiptButton.className = "small-btn";
+      receiptButton.textContent = "Receipt";
+      receiptButton.addEventListener("click", () => {
+        if (typeof window.generateReceipt === "function") window.generateReceipt(payment);
+      });
+      action.appendChild(receiptButton);
+      row.appendChild(action);
+      fragment.appendChild(row);
     });
     tbody.appendChild(fragment);
-    const empty = byId("collection-empty"); if (empty) empty.classList.toggle("hidden", records.length > 0);
+
+    const empty = byId("collection-empty");
+    if (empty) empty.classList.toggle("hidden", records.length > 0);
+    const pager = ensurePager(tbody);
+    pager.replaceChildren();
+    if (records.length > PAGE_SIZE) {
+      const previous = document.createElement("button");
+      previous.type = "button";
+      previous.className = "small-btn";
+      previous.textContent = "Previous";
+      previous.disabled = currentPage === 0;
+      previous.addEventListener("click", () => { currentPage--; render(); });
+      const status = document.createElement("span");
+      status.className = "collection-page-status";
+      status.textContent = `Showing ${start + 1}–${Math.min(start + PAGE_SIZE, records.length)} of ${records.length} · Page ${currentPage + 1}/${pageCount}`;
+      const next = document.createElement("button");
+      next.type = "button";
+      next.className = "small-btn";
+      next.textContent = "Next";
+      next.disabled = currentPage >= pageCount - 1;
+      next.addEventListener("click", () => { currentPage++; render(); });
+      pager.append(previous, status, next);
+    }
   }
 
   document.addEventListener("DOMContentLoaded", () => {
     const picker = byId("collection-month");
     if (!picker) return;
-    picker.addEventListener("change", render);
+    picker.addEventListener("change", () => { currentPage = 0; render(); });
     render();
     const receipts = byId("receipts-list");
     if (receipts) new MutationObserver(render).observe(receipts, { childList: true });
-    window.addEventListener("storage", event => { if (event.key === PAYMENT_KEY) render(); });
+    window.addEventListener("storage", event => {
+      if (event.key === PAYMENT_KEY) { currentPage = 0; render(); }
+    });
   });
 })();
