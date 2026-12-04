@@ -9,6 +9,7 @@ A responsive admin dashboard for managing library seats, members, monthly fees a
 - Track month-wise fee dues, record multiple months per payment, and save payment mode, amount, date and reference details.
 - Generate printable receipts for cash, UPI and bank-transfer payments.
 - Red membership expiry warning is shown when a paid membership expires within seven days or has expired.
+- Dashboard monthly collection report with a month picker, totals, unique members, payment-mode breakdown, and receipt links; collection is grouped by payment date.
 
 ## Run locally
 
@@ -21,6 +22,8 @@ npx serve .
 ## Data and security note
 
 This is a static front-end app. Its records and default admin PIN (`1234`) are stored in the browser's local storage on that device; they are not synced between devices and the PIN is not server-side authentication. Back up browser data before clearing site storage.
+
+Firebase setup notes and restrictive Firestore rules are provided in `FIREBASE_SETUP.md` and `firestore.rules`. The app is not cloud-connected until Firebase configuration and authentication are deliberately implemented.
 
 ## GitHub Pages
 
