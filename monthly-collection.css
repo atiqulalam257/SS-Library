@@ -20,6 +20,7 @@
 .collection-table .amount-cell { font-weight: 700; white-space: nowrap; }
 .collection-empty { text-align: center; color: var(--text-muted); padding: 18px; }
 .collection-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 2px 0; }
+.collection-mode-pagination { padding-top: 0; }
 .collection-page-status { color: var(--text-muted); font-size: 13px; text-align: center; }
 .collection-pagination button:disabled { opacity: .45; cursor: not-allowed; }
 .receipts-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px 0; }
