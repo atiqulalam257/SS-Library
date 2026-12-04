@@ -1,15 +1,13 @@
-// Member details for occupied seats. Kept separate from app.js so the existing
-// admin layout and seat-assignment UI stay untouched.
+// Render member fee and membership details for occupied seats.
+// This script is loaded after app.js and observes app.js's seat-detail updates.
 (() => {
   const SEATS_KEY = "alamLibrarySeats";
   const MEMBERS_KEY = "alamLibraryMembers";
   const PAYMENTS_KEY = "alamLibraryPayments";
   const byId = id => document.getElementById(id);
   const money = value => `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-  const currentMonth = () => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  };
+  const monthKey = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+
   function readList(key) {
     try {
       const value = JSON.parse(localStorage.getItem(key) || "[]");
@@ -19,112 +17,144 @@
       return [];
     }
   }
-  function appendValue(container, label, value, warning = false) {
+
+  function addDetail(panel, label, value, warning = false) {
     const item = document.createElement("div");
     item.className = `seat-member-detail-item${warning ? " seat-member-detail-alert" : ""}`;
-    const labelNode = document.createElement("span");
-    labelNode.className = "seat-member-detail-label";
-    labelNode.textContent = label;
-    const valueNode = document.createElement("strong");
-    valueNode.textContent = String(value);
-    item.append(labelNode, valueNode);
-    container.appendChild(item);
+    const labelElement = document.createElement("span");
+    labelElement.className = "seat-member-detail-label";
+    labelElement.textContent = label;
+    const valueElement = document.createElement("strong");
+    valueElement.textContent = String(value);
+    item.append(labelElement, valueElement);
+    panel.appendChild(item);
   }
-  function expiryFor(member) {
-    if (member.expiryDate || member.validUntil || member.endDate) {
-      const date = new Date(member.expiryDate || member.validUntil || member.endDate);
+
+  function getExpiry(member) {
+    const explicit = member.expiryDate || member.validUntil || member.endDate;
+    if (explicit) {
+      const date = new Date(explicit);
       if (!Number.isNaN(date.getTime())) return date;
     }
+
     if (!member.billingStart || !Array.isArray(member.paidMonths)) return null;
     const paid = new Set(member.paidMonths);
     let cursor = member.billingStart;
-    let lastPaidMonth = null;
+    let lastPaid = null;
+
     for (let count = 0; count < 240 && paid.has(cursor); count++) {
-      lastPaidMonth = cursor;
+      lastPaid = cursor;
       const [year, month] = cursor.split("-").map(Number);
-      const next = new Date(year, month, 1);
-      cursor = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+      cursor = monthKey(new Date(year, month, 1));
     }
-    if (!lastPaidMonth) return null;
-    const [year, month] = lastPaidMonth.split("-").map(Number);
+
+    if (!lastPaid) return null;
+    const [year, month] = lastPaid.split("-").map(Number);
     return new Date(year, month, 0, 23, 59, 59, 999);
   }
-  function renderDetails(seatId) {
-    const detail = byId("seat-detail");
-    const summary = byId("seat-detail-member");
+
+  function renderSeatDetails() {
+    const detailPanel = byId("seat-detail");
+    const titleElement = byId("seat-detail-title");
     const actions = byId("seat-detail-actions");
-    if (!detail || !summary || !actions || detail.classList.contains("hidden")) return;
+    if (!detailPanel || !titleElement || !actions || detailPanel.classList.contains("hidden")) return;
+
+    const seatMatch = titleElement.textContent.match(/#(\d+)/);
+    if (!seatMatch) return;
+
+    const seatId = Number(seatMatch[1]);
+    const seat = readList(SEATS_KEY).find(item => Number(item.id) === seatId);
+    const member = seat && seat.memberId != null
+      ? readList(MEMBERS_KEY).find(item => String(item.id) === String(seat.memberId))
+      : null;
 
     let panel = byId("seat-member-details");
     if (!panel) {
       panel = document.createElement("div");
       panel.id = "seat-member-details";
-      panel.className = "seat-member-detail-grid hidden";
+      panel.className = "seat-member-detail-grid";
       actions.insertAdjacentElement("beforebegin", panel);
     }
-    panel.replaceChildren();
 
-    const seats = readList(SEATS_KEY);
-    const members = readList(MEMBERS_KEY);
-    const seat = seats.find(item => Number(item.id) === Number(seatId));
-    const member = seat?.memberId ? members.find(item => Number(item.id) === Number(seat.memberId)) : null;
+    panel.replaceChildren();
     if (!member) {
       panel.classList.add("hidden");
       return;
     }
 
     panel.classList.remove("hidden");
+
     const monthlyFee = Number(member.monthlyFee ?? member.fee) || 0;
-    const paidAmount = Number(member.paid) || 0;
-    const payments = readList(PAYMENTS_KEY).filter(payment => Number(payment.memberId) === Number(member.id));
-    const paidFromReceipts = payments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+    const payments = readList(PAYMENTS_KEY).filter(payment => String(payment.memberId) === String(member.id));
+    const receiptPaid = payments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
+    const paidAmount = Number(member.paid) || receiptPaid;
     const paidMonths = Array.isArray(member.paidMonths) ? member.paidMonths : [];
+
     let dueAmount = Math.max(0, monthlyFee - paidAmount);
     if (member.billingStart) {
-      const [startYear, startMonth] = member.billingStart.split("-").map(Number);
-      const [endYear, endMonth] = currentMonth().split("-").map(Number);
-      const dueMonths = [];
-      let year = startYear, month = startMonth;
-      while ((year < endYear || (year === endYear && month <= endMonth)) && dueMonths.length < 240) {
-        dueMonths.push(`${year}-${String(month).padStart(2, "0")}`);
-        if (++month > 12) { month = 1; year++; }
-      }
+      const [sy, sm] = member.billingStart.split("-").map(Number);
+      const [ey, em] = monthKey().split("-").map(Number);
       const paidSet = new Set(paidMonths);
-      dueAmount = dueMonths.filter(value => !paidSet.has(value)).length * monthlyFee;
+      let year = sy;
+      let month = sm;
+      let dueCount = 0;
+      let count = 0;
+
+      while ((year < ey || (year === ey && month <= em)) && count++ < 240) {
+        const key = `${year}-${String(month).padStart(2, "0")}`;
+        if (!paidSet.has(key)) dueCount++;
+        if (++month > 12) {
+          month = 1;
+          year++;
+        }
+      }
+      dueAmount = dueCount * monthlyFee;
     }
 
-    appendValue(panel, "Member", member.name || "-");
-    appendValue(panel, "Phone", member.phone || "-");
-    appendValue(panel, "Monthly fee", money(monthlyFee));
-    appendValue(panel, "Fees paid", money(paidAmount || paidFromReceipts));
-    appendValue(panel, "Paid months", paidMonths.length ? paidMonths.length : (payments.reduce((sum, payment) => sum + (Number(payment.months) || 0), 0)));
-    appendValue(panel, "Remaining fees", money(dueAmount), dueAmount > 0);
+    addDetail(panel, "Member", member.name || "-");
+    addDetail(panel, "Phone", member.phone || "-");
+    addDetail(panel, "Monthly fee", money(monthlyFee));
+    addDetail(panel, "Fees paid", money(paidAmount));
+    addDetail(panel, "Paid months", paidMonths.length || payments.reduce((sum, payment) => sum + (Number(payment.months) || 0), 0));
+    addDetail(panel, "Remaining fees", money(dueAmount), dueAmount > 0);
 
-    const expiry = expiryFor(member);
+    const expiry = getExpiry(member);
     if (!expiry) {
-      appendValue(panel, "Membership expiry", "No paid-through date recorded", true);
-      appendValue(panel, "Time left", "Not available", true);
+      addDetail(panel, "Membership expiry", "No paid-through date recorded", true);
+      addDetail(panel, "Time left", "Not available", true);
     } else {
       const daysLeft = Math.ceil((expiry.getTime() - Date.now()) / 86400000);
-      appendValue(panel, "Membership expiry", expiry.toLocaleDateString());
-      appendValue(panel, "Time left", daysLeft < 0 ? `Expired ${Math.abs(daysLeft)} day(s) ago` : `${daysLeft} day(s) remaining`, daysLeft <= 7);
+      addDetail(panel, "Membership expiry", expiry.toLocaleDateString());
+      addDetail(panel, "Time left", daysLeft < 0 ? `Expired ${Math.abs(daysLeft)} day(s) ago` : `${daysLeft} day(s) remaining`, daysLeft <= 7);
     }
   }
 
-  document.addEventListener("DOMContentLoaded", () => {
-    const grid = byId("seat-grid");
-    if (!grid) return;
-    // The existing app opens the seat detail from the button's click handler.
-    // Run after it so the member/seat relationship is already selected and visible.
-    grid.addEventListener("click", event => {
+  function initialize() {
+    const detailPanel = byId("seat-detail");
+    const seatGrid = byId("seat-grid");
+
+    if (!detailPanel || !seatGrid) return;
+
+    const observer = new MutationObserver(() => window.setTimeout(renderSeatDetails, 0));
+    observer.observe(detailPanel, { attributes: true, attributeFilter: ["class"] });
+
+    seatGrid.addEventListener("click", event => {
       const button = event.target.closest(".seat-btn");
-      if (!button) return;
-      window.setTimeout(() => renderDetails(button.dataset.id), 0);
+      if (button) window.setTimeout(renderSeatDetails, 0);
     });
-    const close = byId("btn-close-seat");
-    if (close) close.addEventListener("click", () => {
-      const panel = byId("seat-member-details");
-      if (panel) panel.classList.add("hidden");
-    });
-  });
+
+    const closeButton = byId("btn-close-seat");
+    if (closeButton) {
+      closeButton.addEventListener("click", () => {
+        const panel = byId("seat-member-details");
+        if (panel) panel.classList.add("hidden");
+      });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initialize);
+  } else {
+    initialize();
+  }
 })();
