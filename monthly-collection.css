@@ -1,12 +1,25 @@
-.collection-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.collection-summary .stat-card { min-width: 0; }
+.collection-card { margin: 0 0 16px; }
+.collection-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.collection-heading-row h2 { font-size: 20px; margin-bottom: 4px; }
+.month-picker-group { min-width: 190px; }
+.month-picker-group select { width: 100%; min-width: 190px; }
+.collection-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.collection-summary .stat-card { min-width: 0; padding: 14px 16px; }
 .collection-summary .stat-label { overflow-wrap: anywhere; }
+.collection-modes { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--text-muted); font-size: 14px; }
+.collection-modes strong { color: var(--text); margin-right: 2px; }
+.collection-mode-chip { display: inline-flex; align-items: center; padding: 4px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-hover); white-space: nowrap; }
+.collection-table { min-width: 760px; }
+.collection-table .amount-cell { font-weight: 700; white-space: nowrap; }
+.collection-empty { text-align: center; color: var(--text-muted); padding: 18px; }
 .receipts-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px 0; }
 .receipts-page-status { color: var(--text-muted); font-size: 13px; text-align: center; }
 .receipts-pagination button:disabled { opacity: .45; cursor: not-allowed; }
-@media (max-width: 480px) {
+@media (max-width: 600px) {
+  .collection-heading-row { align-items: stretch; }
+  .month-picker-group, .month-picker-group select { width: 100%; }
   .collection-summary { gap: 6px; }
-  .collection-summary .stat-card { padding: 10px 5px; }
+  .collection-summary .stat-card { padding: 10px 6px; }
   .collection-summary .stat-label { font-size: 11px; }
   .collection-summary .stat-value { font-size: 18px; }
   .receipts-pagination { gap: 6px; }
