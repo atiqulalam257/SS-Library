@@ -10,120 +10,68 @@
   <div class="app-container">
     <header class="header">
       <div class="logo-area">
-        <svg class="seat-icon" viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
-          <path d="M4 18v3h3v-3h10v3h3v-6H4zm15-8h2v3h-2zM3 10h2v3H3zm9-7a4 4 0 0 1 4 4v4H8V7a4 4 0 0 1 4-4z"/>
-        </svg>
+        <svg class="seat-icon" viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M4 18v3h3v-3h10v3h3v-6H4zm15-8h2v3h-2zM3 10h2v3H3zm9-7a4 4 0 0 1 4 4v4H8V7a4 4 0 0 1 4-4z"/></svg>
         <h1>Alam Library</h1>
       </div>
       <button id="admin-logout-btn" class="admin-toggle-btn">Logout</button>
     </header>
 
-    <!-- Admin login gate -->
     <div id="login-gate" class="login-gate">
       <div class="card">
-        <div class="logo-area" style="justify-content:center; gap:10px;">
-          <svg class="seat-icon" viewBox="0 0 24 24" width="48" height="48" fill="currentColor">
-            <path d="M4 18v3h3v-3h10v3h3v-6H4zm15-8h2v3h-2zM3 10h2v3H3zm9-7a4 4 0 0 1 4 4v4H8V7a4 4 0 0 1 4-4z"/>
-          </svg>
-          <h1>Alam Library</h1>
-        </div>
-        <h2>Admin Login</h2>
-        <p>Manage seats, members and fees.</p>
-        <div class="form-group">
-          <label for="adminPinInput">Admin PIN</label>
-          <input type="password" id="adminPinInput" placeholder="1234" maxlength="4">
-        </div>
+        <div class="logo-area login-logo"><svg class="seat-icon" viewBox="0 0 24 24" width="48" height="48" fill="currentColor" aria-hidden="true"><path d="M4 18v3h3v-3h10v3h3v-6H4zm15-8h2v3h-2zM3 10h2v3H3zm9-7a4 4 0 0 1 4 4v4H8V7a4 4 0 0 1 4-4z"/></svg><h1>Alam Library</h1></div>
+        <h2>Admin Login</h2><p>Manage seats, members and monthly fees.</p>
+        <div class="form-group"><label for="adminPinInput">Admin PIN</label><input type="password" id="adminPinInput" placeholder="1234" maxlength="4" inputmode="numeric"></div>
         <button id="admin-unlock-btn" class="primary-btn">Unlock</button>
         <p id="pinError" class="error-text hidden">Incorrect PIN</p>
       </div>
     </div>
 
-    <!-- Admin app -->
-    <div id="admin-app" class="hidden">
-      <nav class="nav-tabs">
-        <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
-        <button class="tab-btn" data-tab="seats">Seats</button>
-        <button class="tab-btn" data-tab="members">Members</button>
-        <button class="tab-btn" data-tab="fees">Fees</button>
+    <main id="admin-app" class="hidden">
+      <nav class="nav-tabs" aria-label="Admin sections">
+        <button class="tab-btn active" data-tab="dashboard">Dashboard</button><button class="tab-btn" data-tab="seats">Seats</button><button class="tab-btn" data-tab="members">Members</button><button class="tab-btn" data-tab="fees">Fees &amp; Receipts</button>
       </nav>
 
       <section id="tab-dashboard" class="tab-panel active">
         <div class="stats-grid">
-          <div class="stat-card"><div class="stat-label">Total Seats</div><div class="stat-value" id="stat-total">0</div></div>
-          <div class="stat-card"><div class="stat-label">Available</div><div class="stat-value" id="stat-available">0</div></div>
-          <div class="stat-card"><div class="stat-label">Assigned</div><div class="stat-value" id="stat-assigned">0</div></div>
-          <div class="stat-card"><div class="stat-label">Members</div><div class="stat-value" id="stat-members">0</div></div>
-          <div class="stat-card"><div class="stat-label">Pending Fees</div><div class="stat-value" id="stat-pending">₹0</div></div>
+          <div class="stat-card"><div class="stat-label">Total Seats</div><div class="stat-value" id="stat-total">0</div></div><div class="stat-card"><div class="stat-label">Available</div><div class="stat-value" id="stat-available">0</div></div><div class="stat-card"><div class="stat-label">Assigned</div><div class="stat-value" id="stat-assigned">0</div></div><div class="stat-card"><div class="stat-label">Members</div><div class="stat-value" id="stat-members">0</div></div><div class="stat-card"><div class="stat-label">Pending Fees</div><div class="stat-value" id="stat-pending">₹0</div></div>
         </div>
-        <div class="card">
-          <h3>Quick Actions</h3>
-          <div class="quick-actions">
-            <button class="primary-btn" id="qa-add-member">Add Member</button>
-            <button class="primary-btn" id="qa-view-seats">View Seats</button>
-          </div>
-        </div>
+        <div class="card"><h3>Quick Actions</h3><div class="quick-actions"><button class="primary-btn" id="qa-add-member">Add Member</button><button class="primary-btn" id="qa-view-seats">View Seats</button></div></div>
       </section>
 
       <section id="tab-seats" class="tab-panel hidden">
-        <div class="section-header">
-          <h2>Seat Map</h2>
-          <div class="legend">
-            <span class="legend-item"><span class="dot available"></span> Available</span>
-            <span class="legend-item"><span class="dot booked"></span> Assigned</span>
-          </div>
+        <div class="card capacity-card">
+          <div><h2>Seat capacity</h2><p class="muted">The library starts with 500 seats. Changing capacity will not remove booked seats.</p></div>
+          <form id="capacity-form" class="inline-form"><label for="seat-capacity">Total seats</label><input id="seat-capacity" type="number" min="1" max="5000" step="1" value="500" required><button class="primary-btn" type="submit">Update</button></form>
         </div>
+        <div class="section-header"><h2>Seat Map</h2><div class="legend"><span class="legend-item"><span class="dot available"></span> Available</span><span class="legend-item"><span class="dot booked"></span> Assigned</span></div></div>
         <div id="seat-grid" class="seat-grid"></div>
-        <div id="seat-detail" class="card hidden">
-          <div class="section-header">
-            <h3 id="seat-detail-title">Seat #0</h3>
-            <button id="btn-close-seat" class="admin-toggle-btn">Close</button>
-          </div>
-          <p id="seat-detail-member">Unassigned</p>
-          <div id="seat-detail-actions" class="button-group"></div>
-        </div>
+        <div id="seat-detail" class="card hidden"><div class="section-header"><h3 id="seat-detail-title">Seat</h3><button id="btn-close-seat" class="admin-toggle-btn">Close</button></div><p id="seat-detail-member">Unassigned</p><div id="seat-detail-actions" class="button-group"></div></div>
       </section>
 
       <section id="tab-members" class="tab-panel hidden">
-        <div class="section-header">
-          <h2>Members</h2>
-          <button class="primary-btn" id="open-add-member">+ Add Member</button>
-        </div>
-        <div class="card add-member-card hidden" id="add-member-card">
-          <h3>New Member</h3>
-          <div class="form-group"><label>Name</label><input type="text" id="m-name" placeholder="Riya Sharma"></div>
-          <div class="form-group"><label>Phone</label><input type="tel" id="m-phone" placeholder="+91 98765 43210"></div>
-          <div class="form-group"><label>Fee (₹)</label><input type="number" id="m-fee" placeholder="0"></div>
-          <div class="button-group">
-            <button class="primary-btn" id="save-member">Save</button>
-            <button class="admin-toggle-btn" id="cancel-add-member">Cancel</button>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table class="members-table">
-            <thead>
-              <tr><th>Name</th><th>Phone</th><th>Seat</th><th>Fee</th><th>Paid</th><th>Due</th><th>Action</th></tr>
-            </thead>
-            <tbody id="members-list"></tbody>
-          </table>
-        </div>
+        <div class="section-header"><div><h2>Members</h2><p class="muted">Monthly default seat fee: ₹500. You can set a different fee for each member.</p></div><button class="primary-btn" id="open-add-member">+ Add Member</button></div>
+        <form class="card add-member-card hidden" id="add-member-card">
+          <h3 id="member-form-title">New Member</h3><input id="m-id" type="hidden">
+          <div class="form-grid"><div class="form-group"><label for="m-name">Name</label><input type="text" id="m-name" placeholder="Member name" required maxlength="100"></div><div class="form-group"><label for="m-phone">Phone</label><input type="tel" id="m-phone" placeholder="Phone number" maxlength="30"></div><div class="form-group"><label for="m-fee">Monthly fee (₹)</label><input type="number" id="m-fee" min="0" step="1" value="500" required></div><div class="form-group"><label for="m-seat">Book a seat (optional)</label><select id="m-seat"><option value="">Add without a seat</option></select></div></div>
+          <div class="button-group"><button class="primary-btn" id="save-member" type="submit">Save Member</button><button class="admin-toggle-btn" id="cancel-add-member" type="button">Cancel</button></div>
+        </form>
+        <div class="table-wrap"><table class="members-table"><thead><tr><th>Name</th><th>Phone</th><th>Seat</th><th>Monthly fee</th><th>Fees due</th><th>Membership</th><th>Actions</th></tr></thead><tbody id="members-list"></tbody></table></div>
       </section>
 
       <section id="tab-fees" class="tab-panel hidden">
-        <div class="section-header">
-          <h2>Fee Tracking</h2>
-        </div>
-        <div class="table-wrap">
-          <table class="fees-table">
-            <thead>
-              <tr><th>Member</th><th>Total Fee</th><th>Paid</th><th>Due</th><th>Action</th></tr>
-            </thead>
-            <tbody id="fees-list"></tbody>
-          </table>
-        </div>
+        <div class="section-header"><div><h2>Monthly Fees &amp; Receipts</h2><p class="muted">Record one or more months at a time. Receipts are printable and can be saved as PDF.</p></div></div>
+        <div class="table-wrap"><table class="fees-table"><thead><tr><th>Member</th><th>Monthly fee</th><th>Paid months</th><th>Due months</th><th>Amount due</th><th>Action</th></tr></thead><tbody id="fees-list"></tbody></table></div>
+        <form id="payment-form" class="card payment-card hidden">
+          <div class="section-header"><div><h3 id="payment-title">Record payment</h3><p class="muted">Enter the payment details manually; they will appear on the receipt.</p></div><button id="cancel-payment" class="admin-toggle-btn" type="button">Close</button></div>
+          <input id="payment-member-id" type="hidden">
+          <div class="form-grid"><div class="form-group"><label for="payment-months">Months paid</label><input id="payment-months" type="number" min="1" max="120" value="1" required></div><div class="form-group"><label for="payment-amount">Amount received (₹)</label><input id="payment-amount" type="number" min="0" step="0.01" required></div><div class="form-group"><label for="payment-date">Payment date</label><input id="payment-date" type="date" required></div><div class="form-group"><label for="payment-mode">Payment mode</label><select id="payment-mode" required><option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Bank Transfer">Bank Transfer</option></select></div><div class="form-group"><label for="payment-reference">Transaction/reference (optional)</label><input id="payment-reference" type="text" maxlength="100" placeholder="UPI ID, bank reference, etc."></div><div class="form-group"><label for="payment-received-by">Received by (optional)</label><input id="payment-received-by" type="text" maxlength="100" placeholder="Admin/staff name"></div></div>
+          <div class="form-group"><label for="payment-notes">Receipt note (optional)</label><input id="payment-notes" type="text" maxlength="200" placeholder="Additional details"></div>
+          <div class="button-group"><button class="primary-btn" type="submit">Save Payment &amp; Generate Receipt</button></div>
+        </form>
+        <div class="card receipts-card"><h3>Recent receipts</h3><div class="table-wrap inner-table"><table><thead><tr><th>Receipt</th><th>Member</th><th>Date</th><th>Amount</th><th>Mode</th><th></th></tr></thead><tbody id="receipts-list"></tbody></table></div></div>
       </section>
-    </div>
-
-    <script src="app.js"></script>
+    </main>
   </div>
+  <script src="app.js"></script>
 </body>
 </html>
