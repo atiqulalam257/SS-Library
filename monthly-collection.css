@@ -2,13 +2,11 @@
 .collection-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .collection-heading-row h2 { font-size: 20px; margin-bottom: 4px; }
 .month-picker-group { min-width: 180px; }
+.month-picker-group select { min-width: 180px; }
 .collection-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .collection-modes { color: var(--text-muted); font-size: 14px; }
 .collection-modes strong { color: var(--text); }
 .collection-table { min-width: 760px; }
 .collection-table .amount-cell { font-weight: 700; white-space: nowrap; }
 .collection-empty { text-align: center; color: var(--text-muted); padding: 18px; }
-@media (max-width: 600px) {
-  .collection-heading-row { align-items: stretch; }
-  .month-picker-group { width: 100%; }
-}
+@media (max-width: 600px) { .collection-heading-row { align-items: stretch; } .month-picker-group { width: 100%; } .month-picker-group select { width: 100%; } }
