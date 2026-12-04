@@ -9,7 +9,9 @@ A responsive admin dashboard for managing library seats, members, monthly fees a
 - Track month-wise fee dues, record multiple months per payment, and save payment mode, amount, date and reference details.
 - Generate printable receipts for cash, UPI and bank-transfer payments.
 - Red membership expiry warning is shown when a paid membership expires within seven days or has expired.
-- Dashboard monthly collection report with a month picker, totals, unique members, payment-mode breakdown, and receipt links; collection is grouped by payment date.
+- Dashboard monthly collection report with a non-editable month dropdown for the current month and previous five months. Collection is grouped by payment date.
+- Payment/receipt history is retained for the current calendar month and previous 11 months. Older dated payment records are automatically removed when the app loads or a payment is saved.
+- Member fee-coverage history is retained because it is needed to calculate paid-through dates and pending dues.
 
 ## Run locally
 
