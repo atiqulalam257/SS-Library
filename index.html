@@ -1,50 +1,61 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0B1020">
-<title>Alam Library — Seat Booking</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alam Library - Seat Booking</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="app-container">
+    <header class="header">
+      <div class="logo-area">
+        <svg class="seat-icon" viewBox="0 0 24 24" width="28" height="28" fill="currentColor">
+          <path d="M4 18v3h3v-3h10v3h3v-6H4zm15-8h2v3h-2zM3 10h2v3H3zm9-7a4 4 0 0 1 4 4v4H8V7a4 4 0 0 1 4-4z"/>
+        </svg>
+        <h1>Alam Library</h1>
+      </div>
+      <button id="admin-open-btn" class="admin-toggle-btn">Admin Login</button>
+    </header>
 
-<header class="app-header">
-  <div class="brand">
-    <svg class="brand-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
-      <path fill="currentColor" d="M6 3a2 2 0 0 0-2 2v11a2 2 0 0 0 1 1.73V21a1 1 0 0 0 2 0v-3h10v3a1 1 0 0 0 2 0v-3.27A2 2 0 0 0 20 16V5a2 2 0 0 0-2-2H6Zm0 2h12v6H6V5Zm0 8h12v3H6v-3Z"/>
-    </svg>
-    <div>
-      <h1 class="brand-name" id="brandName">Alam Library</h1>
-      <p class="brand-sub">Seat booking &amp; management</p>
-    </div>
+    <main class="main-content">
+      <section class="seat-section">
+        <div class="section-header">
+          <h2>Select a Seat</h2>
+          <div class="legend">
+            <span class="legend-item"><span class="dot available"></span> Available</span>
+            <span class="legend-item"><span class="dot booked"></span> Booked</span>
+          </div>
+        </div>
+        <div id="seat-grid" class="seat-grid"></div>
+      </section>
+
+      <section id="admin-panel" class="admin-section hidden">
+        <div class="card">
+          <div class="admin-header">
+            <h3>Admin Panel</h3>
+            <button id="closeAdmin" class="danger-btn btn-close">&times;</button>
+          </div>
+
+          <div id="adminLoginView">
+            <p>Enter PIN to access admin controls (Default PIN: 1234)</p>
+            <div class="form-group">
+              <input type="password" id="adminPinInput" placeholder="Enter PIN (1234)" maxlength="4">
+            </div>
+            <button id="admin-unlock-btn" class="primary-btn">Login</button>
+            <p id="pinError" class="error-text hidden">Incorrect PIN</p>
+          </div>
+
+          <div id="adminDashboardView" class="hidden">
+            <h4>All Bookings</h4>
+            <div id="admin-seat-list"></div>
+            <button id="admin-logout-btn" class="danger-btn" style="margin-top: 16px;">Logout</button>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
-</header>
 
-<main id="app" class="app-main"></main>
-
-<nav class="bottom-nav" aria-label="Main navigation">
-  <button class="nav-btn active" data-tab="seats" type="button">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 3a2 2 0 0 0-2 2v11a2 2 0 0 0 1 1.73V21a1 1 0 0 0 2 0v-3h10v3a1 1 0 0 0 2 0v-3.27A2 2 0 0 0 20 16V5a2 2 0 0 0-2-2H6Zm0 2h12v6H6V5Zm0 8h12v3H6v-3Z"/></svg>
-    <span>Seats</span>
-  </button>
-  <button class="nav-btn" data-tab="members" type="button">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5Z"/></svg>
-    <span>Members</span>
-  </button>
-  <button class="nav-btn" data-tab="fees" type="button">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 6h18v12H3V6Zm2 2v2h14V8H5Zm0 4v4h14v-4H5Zm2 1h4v2H7v-2Z"/></svg>
-    <span>Fees</span>
-  </button>
-  <button class="nav-btn" data-tab="more" type="button">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h16v2H4v-2Z"/></svg>
-    <span>More</span>
-  </button>
-</nav>
-
-<div id="panelRoot" class="panel-root" hidden></div>
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-<script src="app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
