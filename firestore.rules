@@ -15,7 +15,11 @@ service cloud.firestore {
       allow read, write: if libraryId == 'ss-library' && (isOwner() || isActiveStaff(libraryId));
     }
     match /libraries/{libraryId}/invites/{email} {
-      allow read: if libraryId == 'ss-library' && (isOwner() || (request.auth != null && request.auth.token.email == email));
+      // Signup checks one exact invite document before creating an Auth account.
+      // Keep collection listing private; this reveals only whether a guessed email was invited.
+      allow get: if libraryId == 'ss-library'
+        && (isOwner() || request.auth == null || request.auth.token.email == email);
+      allow list: if libraryId == 'ss-library' && isOwner();
       allow create, update, delete: if libraryId == 'ss-library' && isOwner();
     }
     match /libraries/{libraryId}/members/{userId} {
