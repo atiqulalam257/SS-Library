@@ -33,6 +33,16 @@
 #login-gate #admin-unlock-btn,
 #login-gate #pinError { display: none !important; }
 
+/* Space the Firebase email/password fields and the two account action buttons. */
+#firebase-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+}
+#firebase-login-form .form-group { margin: 0; }
+#firebase-login-form button + button { margin-top: 4px; }
+
 @media (max-width: 600px) {
   .collection-heading-row { align-items: stretch; }
   .month-picker-group, .month-picker-group select { width: 100%; }
