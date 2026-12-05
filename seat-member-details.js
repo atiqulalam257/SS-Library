@@ -1,4 +1,4 @@
-// Render member fee and membership details for occupied seats.
+// Render member fee, membership, and masked Aadhaar details for occupied seats.
 // This script is loaded after app.js and observes app.js's seat-detail updates.
 (() => {
   const SEATS_KEY = "alamLibrarySeats";
@@ -28,6 +28,11 @@
     valueElement.textContent = String(value);
     item.append(labelElement, valueElement);
     panel.appendChild(item);
+  }
+
+  function maskedAadhaar(value) {
+    const digits = String(value || "").replace(/\D/g, "");
+    return digits.length === 12 ? `XXXX XXXX ${digits.slice(-4)}` : "Not provided";
   }
 
   function getExpiry(member) {
@@ -113,6 +118,7 @@
 
     addDetail(panel, "Member", member.name || "-");
     addDetail(panel, "Phone", member.phone || "-");
+    addDetail(panel, "Aadhaar", maskedAadhaar(member.aadhaar));
     addDetail(panel, "Monthly fee", money(monthlyFee));
     addDetail(panel, "Fees paid", money(paidAmount));
     addDetail(panel, "Paid months", paidMonths.length || payments.reduce((sum, payment) => sum + (Number(payment.months) || 0), 0));

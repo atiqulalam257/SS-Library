@@ -86,16 +86,30 @@ function renderMembers() {
     row.querySelector(".edit-member").addEventListener("click", () => editMember(member.id)); row.querySelector(".remove-member").addEventListener("click", () => { if (confirm(`Remove ${member.name}? Their seat will be freed.`)) deleteMember(member.id); }); list.appendChild(row);
   });
 }
-function openAddMember() { byId("add-member-card").classList.remove("hidden"); byId("member-form-title").textContent = "New Member"; byId("m-id").value = ""; byId("m-name").value = ""; byId("m-phone").value = ""; byId("m-fee").value = CONFIG.defaultFee; renderSeatOptions(); byId("m-name").focus(); }
-function editMember(id) { const member = memberById(getMembers(), id); if (!member) return; showTab("members"); byId("add-member-card").classList.remove("hidden"); byId("member-form-title").textContent = `Edit ${member.name}`; byId("m-id").value = member.id; byId("m-name").value = member.name; byId("m-phone").value = member.phone || ""; byId("m-fee").value = Number(member.monthlyFee || 0); renderSeatOptions(member.seatId || ""); }
+function ensureAadhaarField() {
+  const form = byId("add-member-card");
+  if (!form || byId("m-aadhaar")) return;
+  const grid = form.querySelector(".form-grid");
+  if (!grid) return;
+  const group = document.createElement("div");
+  group.className = "form-group";
+  const label = document.createElement("label"); label.htmlFor = "m-aadhaar"; label.textContent = "Aadhaar number (optional)";
+  const input = document.createElement("input"); input.id = "m-aadhaar"; input.type = "text"; input.inputMode = "numeric"; input.maxLength = 12; input.autocomplete = "off"; input.placeholder = "12-digit Aadhaar number (optional)"; input.setAttribute("aria-describedby", "m-aadhaar-note");
+  const note = document.createElement("small"); note.id = "m-aadhaar-note"; note.className = "muted"; note.textContent = "Optional; stored with member record and masked in seat details.";
+  input.addEventListener("input", () => { input.value = input.value.replace(/\\D/g, "").slice(0, 12); });
+  group.append(label, input, note); grid.appendChild(group);
+}
+function openAddMember() { byId("add-member-card").classList.remove("hidden"); byId("member-form-title").textContent = "New Member"; byId("m-id").value = ""; byId("m-name").value = ""; byId("m-phone").value = ""; byId("m-fee").value = CONFIG.defaultFee; byId("m-aadhaar").value = ""; renderSeatOptions(); byId("m-name").focus(); }
+function editMember(id) { const member = memberById(getMembers(), id); if (!member) return; showTab("members"); byId("add-member-card").classList.remove("hidden"); byId("member-form-title").textContent = `Edit ${member.name}`; byId("m-id").value = member.id; byId("m-name").value = member.name; byId("m-phone").value = member.phone || ""; byId("m-fee").value = Number(member.monthlyFee || 0); byId("m-aadhaar").value = member.aadhaar || ""; renderSeatOptions(member.seatId || ""); }
 function closeAddMember() { byId("add-member-card").classList.add("hidden"); byId("add-member-card").reset(); byId("m-id").value = ""; byId("m-fee").value = CONFIG.defaultFee; }
 function saveMember(event) {
-  event.preventDefault(); const name = byId("m-name").value.trim(), phone = byId("m-phone").value.trim(), fee = Number(byId("m-fee").value), chosenSeat = byId("m-seat").value, editId = Number(byId("m-id").value);
+  event.preventDefault(); const name = byId("m-name").value.trim(), phone = byId("m-phone").value.trim(), fee = Number(byId("m-fee").value), aadhaar = byId("m-aadhaar").value.replace(/\\D/g, ""), chosenSeat = byId("m-seat").value, editId = Number(byId("m-id").value);
   if (!name || !Number.isFinite(fee) || fee < 0) { alert("Enter a valid member name and monthly fee."); return; }
+  if (aadhaar && aadhaar.length !== 12) { alert("Aadhaar must contain exactly 12 digits, or be left blank."); byId("m-aadhaar").focus(); return; }
   const members = getMembers(), seats = getSeats();
-  if (editId) { const member = memberById(members, editId); if (!member) return; member.name = name; member.phone = phone; member.monthlyFee = fee; member.fee = fee;
+  if (editId) { const member = memberById(members, editId); if (!member) return; member.name = name; member.phone = phone; member.monthlyFee = fee; member.fee = fee; if (aadhaar) member.aadhaar = aadhaar; else delete member.aadhaar;
     if (chosenSeat && Number(chosenSeat) !== Number(member.seatId)) { const target = seatById(seats, chosenSeat); if (!target || target.memberId) { alert("That seat is no longer available."); return; } if (member.seatId) { const previous = seatById(seats, member.seatId); if (previous) previous.memberId = null; } member.seatId = Number(chosenSeat); target.memberId = member.id; }
-  } else { const id = members.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1, member = { id, name, phone, monthlyFee: fee, fee, paid: 0, paidMonths: [], billingStart: monthKey(), seatId: null }; members.push(member);
+  } else { const id = members.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1, member = { id, name, phone, monthlyFee: fee, fee, paid: 0, paidMonths: [], billingStart: monthKey(), seatId: null }; if (aadhaar) member.aadhaar = aadhaar; members.push(member);
     if (chosenSeat) { const target = seatById(seats, chosenSeat); if (!target || target.memberId) { members.pop(); alert("That seat is no longer available."); return; } target.memberId = id; member.seatId = Number(chosenSeat); }
   }
   saveMembers(members); saveSeats(seats); renderAll(); closeAddMember();
@@ -131,8 +145,36 @@ function updateCapacity(event) {
   const next = seats.filter(seat => Number(seat.id) <= requested), known = new Set(next.map(seat => Number(seat.id))); for (let id = 1; id <= requested; id++) if (!known.has(id)) next.push({ id, memberId: null }); next.sort((a, b) => Number(a.id) - Number(b.id)); saveSeats(next); set(CONFIG.capacityKey, requested); renderAll();
 }
 function showTab(tabId) { document.querySelectorAll(".tab-btn").forEach(button => button.classList.toggle("active", button.dataset.tab === tabId)); document.querySelectorAll(".tab-panel").forEach(panel => panel.classList.toggle("hidden", panel.id !== `tab-${tabId}`)); }
+function initializeAuthLoading() {
+  const style = document.createElement("style");
+  style.textContent = "#auth-loading-overlay{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.58);backdrop-filter:blur(2px)}#auth-loading-overlay.is-visible{display:flex}.auth-loading-card{display:flex;align-items:center;gap:14px;padding:20px 24px;border-radius:14px;background:#fff;color:#17202a;box-shadow:0 12px 40px rgba(0,0,0,.24);font:600 15px system-ui,sans-serif}.auth-loading-spinner{width:24px;height:24px;border:3px solid #d6dee8;border-top-color:#173a32;border-radius:50%;animation:auth-spin .75s linear infinite}@keyframes auth-spin{to{transform:rotate(360deg)}}";
+  document.head.appendChild(style);
+  const overlay = document.createElement("div"); overlay.id = "auth-loading-overlay"; overlay.setAttribute("role", "status"); overlay.setAttribute("aria-live", "polite"); overlay.innerHTML = '<div class="auth-loading-card"><span class="auth-loading-spinner" aria-hidden="true"></span><span id="auth-loading-text">Please wait…</span></div>'; document.body.appendChild(overlay);
+  const setLoading = (active, text = "Please wait…") => { byId("auth-loading-text").textContent = text; overlay.classList.toggle("is-visible", active); };
+  document.addEventListener("submit", event => {
+    if (event.target.id !== "firebase-login-form") return;
+    setLoading(true, "Signing in…");
+    const button = event.target.querySelector('button[type="submit"]'); if (button) button.disabled = true;
+    window.setTimeout(() => { if (button) button.disabled = false; }, 15000);
+  }, true);
+  document.addEventListener("click", event => {
+    const button = event.target.closest("#firebase-register");
+    if (!button) return;
+    setLoading(true, "Creating staff account…");
+    button.disabled = true;
+    window.setTimeout(() => { button.disabled = false; }, 15000);
+  }, true);
+  const app = byId("admin-app");
+  if (app) new MutationObserver(() => { if (!app.classList.contains("hidden")) setLoading(false); }).observe(app, { attributes: true, attributeFilter: ["class"] });
+  const watchErrors = () => {
+    const error = byId("firebase-auth-error");
+    if (error) new MutationObserver(() => { if (error.textContent.trim()) { setLoading(false); const submit = byId("firebase-login-form")?.querySelector('button[type="submit"]'); if (submit) submit.disabled = false; const register = byId("firebase-register"); if (register) register.disabled = false; } }).observe(error, { childList: true, characterData: true, subtree: true });
+  };
+  const formObserver = new MutationObserver(watchErrors); formObserver.observe(document.body, { childList: true, subtree: true }); watchErrors();
+  window.addEventListener("pageshow", () => setLoading(false));
+}
 document.addEventListener("DOMContentLoaded", () => {
-  initData(); byId("admin-logout-btn").addEventListener("click", logoutAdmin);
+  initData(); ensureAadhaarField(); initializeAuthLoading(); byId("admin-logout-btn").addEventListener("click", logoutAdmin);
   byId("btn-close-seat").addEventListener("click", closeSeatDetail); document.querySelectorAll(".nav-tabs .tab-btn").forEach(button => button.addEventListener("click", () => showTab(button.dataset.tab)));
   byId("qa-add-member").addEventListener("click", () => { showTab("members"); openAddMember(); }); byId("qa-view-seats").addEventListener("click", () => showTab("seats")); byId("open-add-member").addEventListener("click", openAddMember); byId("cancel-add-member").addEventListener("click", closeAddMember); byId("add-member-card").addEventListener("submit", saveMember);
   byId("capacity-form").addEventListener("submit", updateCapacity); byId("payment-form").addEventListener("submit", savePayment); byId("cancel-payment").addEventListener("click", closePaymentForm);
