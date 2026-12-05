@@ -1,3 +1,263 @@
+// Firebase Auth + Firestore bridge for the existing localStorage-based UI.
+// This intentionally starts with a blank cloud state; it does not migrate browser data.
+(() => {
+  const OWNER_UID = "UaZp8Zlxm6eBt9Tvohtw7M8xLw42";
+  const LIBRARY_ID = "ss-library";
+  const RESET_MARKER = "ssLibraryFirebaseResetV1";
+  const APP_KEYS = ["alamLibrarySeats", "alamLibraryMembers", "alamLibraryAdminPin", "alamLibrarySeatCapacity", "alamLibraryPayments"];
+  const defaults = {
+    alamLibrarySeats: [],
+    alamLibraryMembers: [],
+    alamLibraryAdminPin: "1234",
+    alamLibrarySeatCapacity: 500,
+    alamLibraryPayments: []
+  };
+  const cache = Object.create(null);
+  const storageGet = Storage.prototype.getItem;
+  const storageSet = Storage.prototype.setItem;
+  const storageRemove = Storage.prototype.removeItem;
+  let cloudReady = false;
+  let saveTimer;
+  let auth;
+  let db;
+  let currentRole = null;
+  let handlingSignup = false;
+
+  // Clear only this app's old local records once. Other site storage is untouched.
+  if (!storageGet.call(localStorage, RESET_MARKER)) {
+    APP_KEYS.forEach(key => storageRemove.call(localStorage, key));
+    storageSet.call(localStorage, RESET_MARKER, "1");
+  }
+  APP_KEYS.forEach(key => { cache[key] = null; });
+  Storage.prototype.getItem = function (key) {
+    if (this === localStorage && APP_KEYS.includes(String(key))) return cache[key];
+    return storageGet.call(this, key);
+  };
+  Storage.prototype.setItem = function (key, value) {
+    if (this === localStorage && APP_KEYS.includes(String(key))) {
+      cache[key] = String(value);
+      storageSet.call(this, key, String(value));
+      if (cloudReady) scheduleSave();
+      return;
+    }
+    return storageSet.call(this, key, value);
+  };
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDN53hpd2AzgFk99cgfEgXgGG3pXq57aKI",
+    authDomain: "ss-library-a5afd.firebaseapp.com",
+    projectId: "ss-library-a5afd",
+    storageBucket: "ss-library-a5afd.firebasestorage.app",
+    messagingSenderId: "515135548775",
+    appId: "1:515135548775:web:e6eceffd552e1b597fd3c2",
+    measurementId: "G-9XYWL11G2S"
+  };
+  const loadSdk = src => new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(`Could not load Firebase SDK: ${src}`));
+    document.head.appendChild(script);
+  });
+  const owner = user => user && user.uid === OWNER_UID;
+  const inviteRef = email => db.collection("libraries").doc(LIBRARY_ID).collection("invites").doc(email.toLowerCase());
+  const memberRef = uid => db.collection("libraries").doc(LIBRARY_ID).collection("members").doc(uid);
+  const stateRef = () => db.collection("libraries").doc(LIBRARY_ID).collection("state").doc("current");
+  const message = error => {
+    const node = document.getElementById("firebase-auth-error");
+    if (node) node.textContent = error?.message || String(error);
+  };
+
+  function appState() {
+    const state = {};
+    APP_KEYS.forEach(key => {
+      try { state[key] = cache[key] == null ? defaults[key] : JSON.parse(cache[key]); }
+      catch { state[key] = defaults[key]; }
+    });
+    return state;
+  }
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      if (!cloudReady || !auth?.currentUser) return;
+      try {
+        await stateRef().set({ ...appState(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      } catch (error) {
+        console.error("Could not save library data to Firestore", error);
+        message(new Error("Cloud save failed. Check Firestore rules and your connection."));
+      }
+    }, 350);
+  }
+  async function loadState() {
+    const snapshot = await stateRef().get();
+    const cloud = snapshot.exists ? snapshot.data() : defaults;
+    APP_KEYS.forEach(key => {
+      const value = cloud[key] === undefined ? defaults[key] : cloud[key];
+      cache[key] = JSON.stringify(value);
+      storageSet.call(localStorage, key, cache[key]);
+    });
+    cloudReady = true;
+    if (typeof window.initData === "function") window.initData();
+    if (typeof window.renderAll === "function") window.renderAll();
+    if (!snapshot.exists) scheduleSave();
+  }
+  async function activate(user) {
+    currentRole = null;
+    if (owner(user)) currentRole = "owner";
+    else {
+      const profile = await memberRef(user.uid).get();
+      if (profile.exists && profile.data().active === true && profile.data().role === "staff") currentRole = "staff";
+    }
+    if (!currentRole) {
+      await auth.signOut();
+      throw new Error("This account has not been invited or its access has been revoked. Ask the owner for an invitation.");
+    }
+    await loadState();
+    document.getElementById("login-gate")?.classList.add("hidden");
+    document.getElementById("admin-app")?.classList.remove("hidden");
+    const logout = document.getElementById("admin-logout-btn");
+    if (logout) logout.textContent = "Sign out";
+    renderStaffTools();
+  }
+
+  function addAuthUi() {
+    const card = document.querySelector("#login-gate .card");
+    if (!card || document.getElementById("firebase-login-form")) return;
+    card.querySelectorAll("#adminPinInput, #admin-unlock-btn, #pinError").forEach(node => {
+      const group = node.closest(".form-group");
+      if (group) group.hidden = true;
+      else node.hidden = true;
+    });
+    const heading = card.querySelector("h2");
+    if (heading) heading.textContent = "Admin & Staff Sign in";
+    const form = document.createElement("form");
+    form.id = "firebase-login-form";
+    form.innerHTML = '<div class="form-group"><label for="firebase-email">Email</label><input id="firebase-email" type="email" autocomplete="username" required></div><div class="form-group"><label for="firebase-password">Password</label><input id="firebase-password" type="password" autocomplete="current-password" required minlength="6"></div><button class="primary-btn" type="submit">Sign in</button><button id="firebase-register" class="admin-toggle-btn" type="button">Create invited staff account</button><p id="firebase-auth-error" class="error-text" role="alert"></p></form>';
+    card.appendChild(form);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const email = document.getElementById("firebase-email").value.trim().toLowerCase();
+      const password = document.getElementById("firebase-password").value;
+      message("");
+      try {
+        await auth.signInWithEmailAndPassword(email, password);
+      } catch (error) { message(error); }
+    });
+    document.getElementById("firebase-register").addEventListener("click", async () => {
+      const email = document.getElementById("firebase-email").value.trim().toLowerCase();
+      const password = document.getElementById("firebase-password").value;
+      message("");
+      if (!email || password.length < 6) { message(new Error("Enter your invited email and a password of at least 6 characters.")); return; }
+      try {
+        const invite = await inviteRef(email).get();
+        if (!invite.exists || invite.data().active !== true) throw new Error("No active invitation exists for this email.");
+        handlingSignup = true;
+        const credential = await auth.createUserWithEmailAndPassword(email, password);
+        await memberRef(credential.user.uid).set({ email, role: "staff", active: true, createdAt: Date.now() });
+        handlingSignup = false;
+        await activate(credential.user);
+      } catch (error) {
+        handlingSignup = false;
+        message(error);
+      }
+    });
+  }
+
+  async function renderStaffTools() {
+    const section = document.getElementById("tab-members");
+    if (!section || currentRole !== "owner") return;
+    let box = document.getElementById("firebase-staff-tools");
+    if (!box) {
+      box = document.createElement("section");
+      box.id = "firebase-staff-tools";
+      box.className = "card";
+      box.innerHTML = '<h3>Staff access</h3><p class="muted">Invite staff by email. They can create an account only after an active invitation is added.</p><form id="firebase-invite-form" class="inline-form"><label for="firebase-invite-email">Staff email</label><input id="firebase-invite-email" type="email" required><button class="primary-btn" type="submit">Send invite</button></form><p id="firebase-invite-message" class="muted" aria-live="polite"></p><div id="firebase-staff-list"></div>';
+      section.prepend(box);
+      box.querySelector("form").addEventListener("submit", async event => {
+        event.preventDefault();
+        const email = box.querySelector("#firebase-invite-email").value.trim().toLowerCase();
+        const status = box.querySelector("#firebase-invite-message");
+        try {
+          await inviteRef(email).set({ email, active: true, createdBy: auth.currentUser.uid, createdAt: Date.now() });
+          status.textContent = `Invitation enabled for ${email}. Share the app URL; they can create their own password there.`;
+          event.target.reset();
+          renderStaffTools();
+        } catch (error) { status.textContent = error.message; }
+      });
+    }
+    try {
+      const root = db.collection("libraries").doc(LIBRARY_ID);
+      const [invites, staff] = await Promise.all([root.collection("invites").get(), root.collection("members").get()]);
+      const list = box.querySelector("#firebase-staff-list");
+      list.replaceChildren();
+      const heading = document.createElement("h4"); heading.textContent = "Invitations and staff"; list.appendChild(heading);
+      const entries = [];
+      invites.forEach(doc => entries.push({ email: doc.id, active: doc.data().active, uid: null }));
+      staff.forEach(doc => entries.push({ email: doc.data().email || doc.id, active: doc.data().active === true, uid: doc.id }));
+      const unique = [...new Map(entries.map(item => [`${item.email}:${item.uid || "invite"}`, item])).values()];
+      if (!unique.length) { const empty = document.createElement("p"); empty.textContent = "No staff invitations yet."; list.appendChild(empty); }
+      unique.forEach(item => {
+        const row = document.createElement("div"); row.className = "firebase-staff-row";
+        const label = document.createElement("span"); label.textContent = `${item.email} — ${item.uid ? "staff account" : "invitation"} (${item.active ? "active" : "revoked"})`;
+        row.appendChild(label);
+        if (item.active) {
+          const button = document.createElement("button"); button.type = "button"; button.className = "danger-btn"; button.textContent = "Revoke";
+          button.addEventListener("click", async () => {
+            try {
+              await inviteRef(item.email).set({ email: item.email, active: false, updatedAt: Date.now() }, { merge: true });
+              if (item.uid) await memberRef(item.uid).update({ active: false });
+              renderStaffTools();
+            } catch (error) { box.querySelector("#firebase-invite-message").textContent = error.message; }
+          });
+          row.appendChild(button);
+        }
+        list.appendChild(row);
+      });
+    } catch (error) {
+      box.querySelector("#firebase-invite-message").textContent = `Could not load staff: ${error.message}`;
+    }
+  }
+
+  function start() {
+    addAuthUi();
+    const logoutButton = document.getElementById("admin-logout-btn");
+    if (logoutButton) logoutButton.addEventListener("click", event => {
+      event.stopImmediatePropagation();
+      auth.signOut().catch(message);
+    }, true);
+  }
+
+  Promise.resolve()
+    .then(() => loadSdk("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"))
+    .then(() => loadSdk("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"))
+    .then(() => loadSdk("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"))
+    .then(() => {
+      const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+      auth = firebase.auth(app);
+      db = firebase.firestore(app);
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+      else start();
+      auth.onAuthStateChanged(async user => {
+        if (handlingSignup) return;
+        if (!user) {
+          cloudReady = false;
+          document.getElementById("admin-app")?.classList.add("hidden");
+          document.getElementById("login-gate")?.classList.remove("hidden");
+          currentRole = null;
+          return;
+        }
+        try { await activate(user); }
+        catch (error) { console.error("Authentication/access check failed", error); message(error); }
+      });
+    })
+    .catch(error => {
+      console.error("Firebase initialization failed", error);
+      const showError = () => { addAuthUi(); message(new Error("Firebase could not initialize. Check the Firebase configuration and network.")); };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", showError, { once: true });
+      else showError();
+    });
+})();
+
 // Compact monthly collection dashboard: six-month picker, summarized totals,
 // paginated payment-mode breakdown, and paginated collection rows.
 (() => {
