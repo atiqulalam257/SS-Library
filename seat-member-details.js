@@ -1,4 +1,4 @@
-// Member seat details, optional portrait upload, and Storage cleanup.
+// Member details, optional portrait/Aadhaar-card uploads, and Firebase Storage cleanup.
 (() => {
   const SEATS_KEY = "alamLibrarySeats";
   const MEMBERS_KEY = "alamLibraryMembers";
@@ -20,9 +20,13 @@
     const valueElement = document.createElement("strong"); valueElement.textContent = String(value);
     item.append(labelElement, valueElement); panel.appendChild(item);
   }
-  function maskedAadhaar(value) {
-    const digits = String(value || "").replace(/\D/g, "");
-    return digits.length === 12 ? `XXXX XXXX ${digits.slice(-4)}` : "Not provided";
+  function appendImageDetail(panel, label, url, alt, className) {
+    if (!url) return;
+    const item = document.createElement("div"); item.className = "seat-member-image-detail";
+    const heading = document.createElement("span"); heading.className = "seat-member-detail-label"; heading.textContent = label;
+    const link = document.createElement("a"); link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.setAttribute("aria-label", `Open ${label}`);
+    const image = document.createElement("img"); image.src = url; image.alt = alt; image.loading = "lazy"; image.className = className;
+    link.appendChild(image); item.append(heading, link); panel.appendChild(item);
   }
   function getExpiry(member) {
     const explicit = member.expiryDate || member.validUntil || member.endDate;
@@ -46,7 +50,8 @@
     panel.replaceChildren();
     if (!member) { panel.classList.add("hidden"); return; }
     panel.classList.remove("hidden");
-    if (member.photoURL) { const photo = document.createElement("img"); photo.className = "member-photo-detail"; photo.src = member.photoURL; photo.alt = `${member.name || "Member"} photo`; photo.loading = "lazy"; panel.appendChild(photo); }
+    appendImageDetail(panel, "Member photo", member.photoURL, `${member.name || "Member"} photo`, "member-photo-detail");
+    appendImageDetail(panel, "Aadhaar card image", member.aadhaarCardURL, `${member.name || "Member"} Aadhaar card`, "aadhaar-card-detail");
     const monthlyFee = Number(member.monthlyFee ?? member.fee) || 0;
     const payments = readList(PAYMENTS_KEY).filter(payment => String(payment.memberId) === String(member.id));
     const receiptPaid = payments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0);
@@ -64,7 +69,6 @@
     }
     addDetail(panel, "Member", member.name || "-");
     addDetail(panel, "Phone", member.phone || "-");
-    addDetail(panel, "Aadhaar", maskedAadhaar(member.aadhaar));
     addDetail(panel, "Monthly fee", money(monthlyFee));
     addDetail(panel, "Fees paid", money(paidAmount));
     addDetail(panel, "Paid months", paidMonths.length || payments.reduce((sum, payment) => sum + (Number(payment.months) || 0), 0));
@@ -73,23 +77,27 @@
     if (!expiry) { addDetail(panel, "Membership expiry", "No paid-through date recorded", true); addDetail(panel, "Time left", "Not available", true); }
     else { const daysLeft = Math.ceil((expiry.getTime() - Date.now()) / 86400000); addDetail(panel, "Membership expiry", expiry.toLocaleDateString()); addDetail(panel, "Time left", daysLeft < 0 ? `Expired ${Math.abs(daysLeft)} day(s) ago` : `${daysLeft} day(s) remaining`, daysLeft <= 7); }
   }
-
-  function addPhotoField() {
-    const grid = byId("add-member-card")?.querySelector(".form-grid");
-    if (!grid || byId("m-photo")) return;
-    const group = document.createElement("div"); group.className = "form-group member-photo-field";
-    group.innerHTML = '<label for="m-photo">Member photo (optional)</label><input id="m-photo" type="file" accept="image/*" capture="environment"><small class="muted">Photo is compressed to 50 KB or less before Firebase upload.</small><img id="m-photo-preview" class="member-photo-preview hidden" alt="Selected member photo preview"><small id="m-photo-status" class="muted" aria-live="polite"></small>';
+  function replaceAadhaarNumberField() {
+    const oldInput = byId("m-aadhaar");
+    if (!oldInput) return;
+    const oldGroup = oldInput.closest(".form-group");
+    const grid = oldGroup?.parentElement || byId("add-member-card")?.querySelector(".form-grid");
+    if (!grid || byId("m-aadhaar-card")) return;
+    // Keep an empty hidden input so existing edit-form code remains compatible; Aadhaar numbers are no longer collected.
+    oldInput.value = ""; oldInput.type = "hidden"; oldInput.removeAttribute("required");
+    if (oldGroup) oldGroup.remove();
+    const group = document.createElement("div"); group.className = "form-group aadhaar-card-field";
+    group.innerHTML = '<label for="m-aadhaar-card">Aadhaar card image (optional)</label><input id="m-aadhaar-card" type="file" accept="image/*" capture="environment"><small class="muted">Compressed to 50 KB or less before Firebase upload.</small><img id="m-aadhaar-preview" class="aadhaar-card-preview hidden" alt="Aadhaar card preview"><small id="aadhaar-upload-status" class="muted" aria-live="polite"></small>';
     grid.appendChild(group);
-    const input = byId("m-photo"), preview = byId("m-photo-preview");
-    input.addEventListener("change", () => {
-      const file = input.files?.[0];
+    byId("m-aadhaar-card").addEventListener("change", () => {
+      const file = byId("m-aadhaar-card").files?.[0], preview = byId("m-aadhaar-preview");
       if (!file) { preview.classList.add("hidden"); preview.removeAttribute("src"); return; }
-      if (!file.type.startsWith("image/")) { input.value = ""; alert("Choose an image file."); return; }
-      if (file.size > 12 * 1024 * 1024) { input.value = ""; alert("Choose an image smaller than 12 MB."); return; }
+      if (!file.type.startsWith("image/")) { byId("m-aadhaar-card").value = ""; alert("Choose an image file for the Aadhaar card."); return; }
+      if (file.size > 12 * 1024 * 1024) { byId("m-aadhaar-card").value = ""; alert("Choose an image smaller than 12 MB."); return; }
       preview.src = URL.createObjectURL(file); preview.classList.remove("hidden");
     });
     const style = document.createElement("style");
-    style.textContent = ".member-photo-field{grid-column:1/-1}.member-photo-preview{display:block;width:96px;height:96px;object-fit:cover;border-radius:12px;margin-top:8px;border:1px solid var(--border)}.member-photo-detail{width:76px;height:76px;object-fit:cover;border-radius:50%;border:2px solid var(--border);grid-column:1/-1}";
+    style.textContent = ".aadhaar-card-field{grid-column:1/-1}.aadhaar-card-preview{display:block;max-width:min(100%,360px);max-height:180px;object-fit:contain;object-position:left center;margin-top:8px;border:1px solid var(--border);border-radius:8px}.seat-member-image-detail{display:flex;flex-direction:column;gap:6px;min-width:0}.seat-member-image-detail a{display:block}.member-photo-detail{width:82px;height:82px;object-fit:cover;border-radius:50%;border:2px solid var(--border)}.aadhaar-card-detail{display:block;width:100%;max-width:320px;max-height:190px;object-fit:contain;object-position:left center;border-radius:8px;border:1px solid var(--border)}";
     document.head.appendChild(style);
   }
   function loadScript(src) {
@@ -109,30 +117,24 @@
     return new Promise((resolve, reject) => {
       const image = new Image(), source = URL.createObjectURL(file);
       image.onload = () => {
-        URL.revokeObjectURL(source);
-        let maxSide = 720;
+        URL.revokeObjectURL(source); let maxSide = 1200;
         const tryDimensions = () => {
           const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-          const context = canvas.getContext("2d");
-          context.fillStyle = "#fff"; context.fillRect(0, 0, canvas.width, canvas.height);
-          context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          const qualities = [0.82, 0.72, 0.62, 0.52, 0.42, 0.32, 0.24, 0.18];
+          const canvas = document.createElement("canvas"); canvas.width = Math.max(1, Math.round(image.naturalWidth * scale)); canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext("2d"); context.fillStyle = "#fff"; context.fillRect(0, 0, canvas.width, canvas.height); context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const qualities = [0.86, 0.78, 0.70, 0.62, 0.54, 0.46, 0.38, 0.30, 0.24, 0.18];
           const tryQuality = index => canvas.toBlob(blob => {
             if (!blob) { reject(new Error("Could not compress this image.")); return; }
             if (blob.size <= PHOTO_LIMIT) { resolve(blob); return; }
             if (index + 1 < qualities.length) { tryQuality(index + 1); return; }
-            if (maxSide <= 128) { reject(new Error("Could not compress this photo to 50 KB. Please choose a simpler or smaller photo.")); return; }
-            maxSide = Math.max(128, Math.floor(maxSide * 0.78));
-            tryDimensions();
+            if (maxSide <= 96) { reject(new Error("Could not compress this image to 50 KB. Please choose a simpler or smaller image.")); return; }
+            maxSide = Math.max(96, Math.floor(maxSide * 0.75)); tryDimensions();
           }, "image/jpeg", qualities[index]);
           tryQuality(0);
         };
         tryDimensions();
       };
-      image.onerror = () => { URL.revokeObjectURL(source); reject(new Error("Unable to read the selected photo.")); };
+      image.onerror = () => { URL.revokeObjectURL(source); reject(new Error("Unable to read the selected image.")); };
       image.src = source;
     });
   }
@@ -144,72 +146,76 @@
     });
     await db.collection("libraries").doc("ss-library").collection("state").doc("current").set({ ...state, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
   }
-  async function removeStoredPhoto(storage, member) {
-    try {
-      if (member.photoPath) await storage.ref(member.photoPath).delete();
-      else if (member.photoURL) await storage.refFromURL(member.photoURL).delete();
-    } catch (error) { if (error.code !== "storage/object-not-found") console.warn("Could not remove member photo from Storage", error); }
+  async function removeStoredObject(storage, path, url) {
+    try { if (path) await storage.ref(path).delete(); else if (url) await storage.refFromURL(url).delete(); }
+    catch (error) { if (error.code !== "storage/object-not-found") throw error; }
   }
-  function installPhotoSubmitHandler() {
-    const form = byId("add-member-card"); if (!form || form.dataset.photoHandlerInstalled) return;
-    form.dataset.photoHandlerInstalled = "true";
-    form.addEventListener("submit", async event => {
+  function selectedFiles() { return { portrait: byId("m-photo")?.files?.[0] || null, aadhaar: byId("m-aadhaar-card")?.files?.[0] || null }; }
+  function interceptMemberSubmit() {
+    document.addEventListener("submit", async event => {
+      if (event.target.id !== "add-member-card") return;
+      const files = selectedFiles();
+      if (!files.portrait && !files.aadhaar) return;
       event.preventDefault(); event.stopImmediatePropagation();
-      const file = byId("m-photo")?.files?.[0];
-      if (!file) { window.saveMember(event); return; }
-      const status = byId("m-photo-status"), submit = form.querySelector('button[type="submit"]'), previousLabel = submit?.textContent;
-      if (submit) { submit.disabled = true; submit.textContent = "Compressing photo…"; }
-      if (status) status.textContent = "Compressing image to 50 KB or less…";
-      let uploadedPath = null;
+      const form = event.target, status = byId("aadhaar-upload-status"), submit = form.querySelector('button[type="submit"]'), originalLabel = submit?.textContent;
+      if (submit) { submit.disabled = true; submit.textContent = "Compressing images…"; }
+      if (status) status.textContent = "Compressing selected images to 50 KB or less…";
+      const uploaded = [];
       try {
         const { storage, db } = await getFirebaseServices();
-        const blob = await compressTo50Kb(file);
-        if (blob.size > PHOTO_LIMIT) throw new Error("Compressed photo must be 50 KB or less.");
-        const idInput = byId("m-id").value, membersBefore = readList(MEMBERS_KEY);
-        const memberId = idInput ? Number(idInput) : membersBefore.reduce((max, member) => Math.max(max, Number(member.id) || 0), 0) + 1;
-        const existingMember = membersBefore.find(member => Number(member.id) === memberId);
-        uploadedPath = `member-photos/${memberId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-        if (submit) submit.textContent = "Uploading photo…";
-        if (status) status.textContent = `Uploading compressed photo (${Math.ceil(blob.size / 1024)} KB)…`;
-        const ref = storage.ref(uploadedPath);
-        await ref.put(blob, { contentType: "image/jpeg", cacheControl: "private,max-age=3600" });
-        const photoURL = await ref.getDownloadURL();
+        const idInput = byId("m-id").value, before = readList(MEMBERS_KEY);
+        const memberId = idInput ? Number(idInput) : before.reduce((max, member) => Math.max(max, Number(member.id) || 0), 0) + 1;
+        const oldMember = before.find(member => Number(member.id) === memberId) || {};
         const name = byId("m-name").value.trim(), phone = byId("m-phone").value.trim(), fee = Number(byId("m-fee").value), chosenSeat = byId("m-seat").value;
         if (!name || !Number.isFinite(fee) || fee < 0) throw new Error("Enter a valid member name and monthly fee before saving.");
-        const aadhaar = byId("m-aadhaar")?.value.replace(/\D/g, "") || "";
-        if (aadhaar && aadhaar.length !== 12) throw new Error("Aadhaar must have exactly 12 digits or be left blank.");
         if (chosenSeat) { const seat = readList(SEATS_KEY).find(item => Number(item.id) === Number(chosenSeat)); if (!seat || (seat.memberId && Number(seat.memberId) !== memberId)) throw new Error("That seat is no longer available. Choose another seat."); }
+        const uploads = [];
+        if (files.portrait) uploads.push({ kind: "portrait", file: files.portrait, oldPath: oldMember.photoPath, oldURL: oldMember.photoURL });
+        if (files.aadhaar) uploads.push({ kind: "aadhaar", file: files.aadhaar, oldPath: oldMember.aadhaarCardPath, oldURL: oldMember.aadhaarCardURL });
+        const replacements = {};
+        for (const upload of uploads) {
+          if (status) status.textContent = `Compressing ${upload.kind === "aadhaar" ? "Aadhaar card" : "member photo"}…`;
+          const blob = await compressTo50Kb(upload.file);
+          if (blob.size > PHOTO_LIMIT) throw new Error("Each image must be compressed to 50 KB or less.");
+          const path = `member-photos/${memberId}/${upload.kind}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+          if (submit) submit.textContent = "Uploading images…";
+          if (status) status.textContent = `Uploading ${upload.kind === "aadhaar" ? "Aadhaar card" : "member photo"} (${Math.ceil(blob.size / 1024)} KB)…`;
+          const ref = storage.ref(path); await ref.put(blob, { contentType: "image/jpeg", cacheControl: "private,max-age=3600" });
+          const url = await ref.getDownloadURL(); uploaded.push({ path, oldPath: upload.oldPath, oldURL: upload.oldURL });
+          if (upload.kind === "aadhaar") { replacements.aadhaarCardPath = path; replacements.aadhaarCardURL = url; }
+          else { replacements.photoPath = path; replacements.photoURL = url; }
+        }
         if (submit) submit.textContent = "Saving member…";
         window.saveMember(event);
-        const updatedMembers = readList(MEMBERS_KEY), saved = updatedMembers.find(member => Number(member.id) === memberId);
+        const updated = readList(MEMBERS_KEY), saved = updated.find(member => Number(member.id) === memberId);
         if (!saved || saved.name !== name || saved.phone !== phone || Number(saved.monthlyFee) !== fee) throw new Error("Member was not saved; check the form and try again.");
-        saved.photoPath = uploadedPath; saved.photoURL = photoURL;
-        localStorage.setItem(MEMBERS_KEY, JSON.stringify(updatedMembers));
+        delete saved.aadhaar;
+        Object.assign(saved, replacements);
+        localStorage.setItem(MEMBERS_KEY, JSON.stringify(updated));
         await saveCloudState(db);
-        if (existingMember?.photoPath && existingMember.photoPath !== uploadedPath) await removeStoredPhoto(storage, existingMember);
-        if (status) status.textContent = "Photo uploaded and member saved.";
+        for (const item of uploaded) await removeStoredObject(storage, item.oldPath, item.oldURL);
+        if (status) status.textContent = "Member details and selected images saved.";
       } catch (error) {
-        console.error("Member photo upload/save failed", error);
-        if (uploadedPath) { try { const { storage } = await getFirebaseServices(); await storage.ref(uploadedPath).delete(); } catch (cleanupError) { console.warn("Could not clean up incomplete photo upload", cleanupError); } }
-        alert(error.message || "Could not upload member photo.");
-        if (status) status.textContent = error.message || "Photo upload failed.";
-      } finally { if (submit) { submit.disabled = false; submit.textContent = previousLabel || "Save Member"; } }
+        console.error("Member image upload/save failed", error);
+        try { const { storage } = await getFirebaseServices(); for (const item of uploaded) await storage.ref(item.path).delete(); } catch (cleanupError) { console.warn("Could not clean up incomplete image upload", cleanupError); }
+        alert(error.message || "Could not save member images.");
+        if (status) status.textContent = error.message || "Image upload failed.";
+      } finally { if (submit) { submit.disabled = false; submit.textContent = originalLabel || "Save Member"; } }
     }, true);
   }
-  function installMemberDeleteHandler() {
-    const list = byId("members-list"); if (!list || list.dataset.photoDeleteInstalled) return;
-    list.dataset.photoDeleteInstalled = "true";
-    list.addEventListener("click", async event => {
-      const button = event.target.closest(".remove-member"); if (!button) return;
+  function interceptMemberDelete() {
+    document.addEventListener("click", async event => {
+      const button = event.target.closest("#members-list .remove-member"); if (!button) return;
       event.preventDefault(); event.stopImmediatePropagation();
-      const row = button.closest("tr"), index = row ? [...list.children].indexOf(row) : -1, member = readList(MEMBERS_KEY)[index];
-      if (!member || !window.confirm(`Remove ${member.name}? Their seat and photo will be removed.`)) return;
+      const list = byId("members-list"), row = button.closest("tr"), index = row ? [...list.children].indexOf(row) : -1, member = readList(MEMBERS_KEY)[index];
+      if (!member || !window.confirm(`Remove ${member.name}? Their seat, member photo, and Aadhaar card image will be removed.`)) return;
       window.deleteMember(member.id);
       if (readList(MEMBERS_KEY).some(item => Number(item.id) === Number(member.id))) return;
-      if (member.photoPath || member.photoURL) {
-        try { const { storage, db } = await getFirebaseServices(); await removeStoredPhoto(storage, member); await saveCloudState(db); }
-        catch (error) { console.error("Member removed, but photo cleanup failed", error); alert("Member was removed, but the photo could not be deleted from Storage. Check Firebase Storage rules."); }
-      }
+      try {
+        const { storage, db } = await getFirebaseServices();
+        await Promise.all([removeStoredObject(storage, member.photoPath, member.photoURL), removeStoredObject(storage, member.aadhaarCardPath, member.aadhaarCardURL)]);
+        await saveCloudState(db);
+      } catch (error) { console.error("Member removed, but image cleanup failed", error); alert("Member was removed, but an image could not be deleted from Storage. Check Firebase Storage rules."); }
     }, true);
   }
   function initialize() {
@@ -219,7 +225,7 @@
       seatGrid.addEventListener("click", event => { if (event.target.closest(".seat-btn")) window.setTimeout(renderSeatDetails, 0); });
       byId("btn-close-seat")?.addEventListener("click", () => byId("seat-member-details")?.classList.add("hidden"));
     }
-    addPhotoField(); installPhotoSubmitHandler(); installMemberDeleteHandler();
+    replaceAadhaarNumberField(); interceptMemberSubmit(); interceptMemberDelete();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true });
   else initialize();

@@ -11,11 +11,13 @@ Firebase Authentication, Firestore, and member-photo Storage integration are in 
 5. Open **Storage → Get started** if needed, then publish `storage.rules` in **Storage → Rules**. The rule permits only the owner or active staff and limits JPEG uploads to 50 KiB.
 6. Deploy the site to Vercel and open it over HTTPS.
 
-## Member photos
+## Member and Aadhaar card images
 
-The optional member photo field supports camera capture on compatible mobile devices. Before upload, the browser resizes the image and iteratively reduces JPEG quality and dimensions until the image is **50 KiB or less**. If it cannot meet that limit, it asks the user to select a simpler/smaller photo and does not upload it. Storage Rules enforce the same 50 KiB maximum. Photos are stored under `member-photos/{memberId}/...`; the path and download URL are stored on the member record. Replacing a photo deletes the previous object after the updated member record is saved. Removing a member also deletes that member's photo from Storage.
+The optional member portrait and Aadhaar card image are compressed in the browser to **50 KiB or less each** before upload. The browser iteratively reduces JPEG quality and dimensions; an image that cannot meet the limit is not uploaded and prompts the user to select a simpler/smaller image. Storage Rules enforce the same 50 KiB maximum. Images are stored under `member-photos/{memberId}/...`; their Storage paths and download URLs are saved with the member record. A replacement image is removed from Storage after the new image and member record are saved. Removing a member deletes both stored images.
 
-Photos can contain personal data. Obtain consent, restrict staff access, and avoid using photos for identity documents. Firebase download URLs contain access tokens and should be treated as private links.
+The Aadhaar number field has been replaced with an optional card-image upload. The seat detail panel shows the member portrait and Aadhaar card image when available; click either image to open it. Legacy Aadhaar numbers are no longer displayed and are cleared when the member record is next saved.
+
+Aadhaar images and member photos contain sensitive personal data. Obtain explicit consent, restrict staff access, and do not upload Aadhaar images unless genuinely necessary. Firebase download URLs contain access tokens and should be treated as private links; share them only with authorized people.
 
 ## Invite staff
 
@@ -24,6 +26,6 @@ After the owner signs in, go to **Members → Staff access**, enter each staff e
 ## Security and cost notes
 
 - Firebase Web config is public client configuration, not an admin credential. Never put service-account keys in browser code.
-- Firestore rules restrict library state to the fixed owner UID or an active staff profile. Storage rules separately restrict photo files to the same users.
+- Firestore rules restrict library state to the fixed owner UID or an active staff profile. Storage rules separately restrict image files to the same users.
 - Existing browser records are not migrated to Firestore by this integration.
 - Firebase Storage availability, quotas, and pricing depend on the project's bucket configuration and current Firebase plan; verify in Firebase Console.
