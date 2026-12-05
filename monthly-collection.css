@@ -26,6 +26,13 @@
 .receipts-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 2px 0; }
 .receipts-page-status { color: var(--text-muted); font-size: 13px; text-align: center; }
 .receipts-pagination button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* The old static PIN markup is retained only for backward-compatible HTML; hide it.
+   Firebase email/password fields are injected separately and remain visible. */
+#login-gate .card > .form-group:has(#adminPinInput),
+#login-gate #admin-unlock-btn,
+#login-gate #pinError { display: none !important; }
+
 @media (max-width: 600px) {
   .collection-heading-row { align-items: stretch; }
   .month-picker-group, .month-picker-group select { width: 100%; }
