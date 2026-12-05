@@ -1,3 +1,3 @@
-## Booking payment balances
+## Booking payments
 
-When creating or editing a member booking, enter the full agreed booking fee and the amount received now separately. The app records the amount received as a payment and shows the remaining balance (`booking fee - amount paid`) for hourly, day-basis, and monthly bookings. Additional full or partial payments can be recorded under **Monthly Fees & Receipts → Seat booking balances**. Paid amount, balance due, and payment status are also reflected in the seat details.
+The member form shows a **Payment status** selector with Pending, Partially paid, and Paid options. The initial amount and status are kept consistent: zero is Pending, a payment below the total is Partially paid, and the full total is Paid. The member form hides Monthly fee for hourly/day-basis bookings; monthly bookings retain that field. The Fees section uses the same payment status and calculates the remaining balance for all booking types.
