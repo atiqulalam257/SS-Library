@@ -1,5 +1,3 @@
-## Member booking
+## Booking payments and fees
 
-Create a member and their seat booking together from **Members → Add Member**. Select a seat, choose **Monthly**, **Hourly**, or **Day basis**, then enter the start time, duration, total booking amount, and payment status. Hourly/day bookings do not accrue monthly membership fees. Editing a member lets you update the booking and replace either image. Seat overlap is checked before saving; ended bookings release their seat automatically. Selecting a seat displays member details, booking period, amount, payment status, and downloadable profile/Aadhaar images together in the seat detail card.
-
-Bookings are stored in the browser and included in Firebase state synchronization when Firebase is configured.
+The **Monthly Fees & Receipts → Seat booking balances** table lists each non-cancelled hourly, day-basis, and monthly seat booking with its total, payments received, remaining balance, and payment status. Record full or partial payments up to the outstanding balance. Each payment appears in Monthly Collection and Receipts, and the same paid/partial/pending status and outstanding balance are shown in the seat detail panel. Legacy bookings marked paid are imported into the receipts list once.
