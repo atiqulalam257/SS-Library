@@ -1,0 +1,22 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isOwner() {
+      return request.auth != null
+        && request.auth.uid == 'UaZp8Zlxm6eBt9Tvohtw7M8xLw42';
+    }
+    function isActiveStaff() {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/libraries/ss-library/members/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/libraries/ss-library/members/$(request.auth.uid)).data.role == 'staff'
+        && firestore.get(/databases/(default)/documents/libraries/ss-library/members/$(request.auth.uid)).data.active == true;
+    }
+    match /member-photos/{memberId}/{fileName} {
+      allow read: if isOwner() || isActiveStaff();
+      allow create, update: if (isOwner() || isActiveStaff())
+        && request.resource.size <= 500 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if isOwner() || isActiveStaff();
+    }
+  }
+}
