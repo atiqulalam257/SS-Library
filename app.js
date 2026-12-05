@@ -1,5 +1,5 @@
-// SS Library admin app. Records are currently stored in this browser's localStorage.
-const CONFIG = { seatKey: "alamLibrarySeats", memberKey: "alamLibraryMembers", pinKey: "alamLibraryAdminPin", capacityKey: "alamLibrarySeatCapacity", paymentKey: "alamLibraryPayments", defaultPin: "1234", defaultCapacity: 500, defaultFee: 500 };
+// SS Library admin app. Authentication is handled by Firebase; app records are synchronized by the Firebase bridge.
+const CONFIG = { seatKey: "alamLibrarySeats", memberKey: "alamLibraryMembers", capacityKey: "alamLibrarySeatCapacity", paymentKey: "alamLibraryPayments", defaultCapacity: 500, defaultFee: 500 };
 const byId = id => document.getElementById(id);
 function get(key, fallback) { try { const raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw); } catch { return fallback; } }
 function set(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
@@ -20,7 +20,6 @@ function initData() {
   let members = get(CONFIG.memberKey, []); if (!Array.isArray(members)) members = [];
   members.forEach(member => { if (!Number.isFinite(Number(member.monthlyFee))) member.monthlyFee = Number(member.fee) || CONFIG.defaultFee; if (!Array.isArray(member.paidMonths)) member.paidMonths = []; if (!member.billingStart) member.billingStart = monthKey(); if (member.seatId === undefined) member.seatId = null; }); saveMembers(members);
   if (!Array.isArray(get(CONFIG.paymentKey, null))) savePayments([]);
-  const storedPin = get(CONFIG.pinKey, null); if (storedPin === null || storedPin === "" || storedPin === 0) set(CONFIG.pinKey, CONFIG.defaultPin);
 }
 function seatById(seats, id) { return seats.find(seat => Number(seat.id) === Number(id)); }
 function memberById(members, id) { return members.find(member => Number(member.id) === Number(id)); }
@@ -38,11 +37,6 @@ function memberExpiry(member) {
 function expiryStatus(member) { const expires = memberExpiry(member); if (!expires) return { text: "Not paid", alert: true }; const days = Math.ceil((expires.getTime() - Date.now()) / 86400000); return { text: days < 0 ? `Expired ${expires.toLocaleDateString()}` : `Until ${expires.toLocaleDateString()}`, alert: days <= 7 }; }
 function pendingTotal(members) { return members.reduce((sum, member) => sum + memberDue(member).amount, 0); }
 function escapeHtml(text) { const element = document.createElement("span"); element.textContent = String(text ?? ""); return element.innerHTML; }
-function unlockAdmin() {
-  const input = byId("adminPinInput"), error = byId("pinError"), savedPin = get(CONFIG.pinKey, CONFIG.defaultPin);
-  if (String(input.value).trim() === String(savedPin).trim()) { byId("login-gate").classList.add("hidden"); byId("admin-app").classList.remove("hidden"); input.value = ""; error.classList.add("hidden"); renderAll(); }
-  else { error.classList.remove("hidden"); input.value = ""; input.focus(); }
-}
 function logoutAdmin() { byId("login-gate").classList.remove("hidden"); byId("admin-app").classList.add("hidden"); }
 function renderAll() { renderStats(); renderSeats(); renderMembers(); renderFees(); renderSeatOptions(); }
 function renderStats() {
@@ -138,7 +132,7 @@ function updateCapacity(event) {
 }
 function showTab(tabId) { document.querySelectorAll(".tab-btn").forEach(button => button.classList.toggle("active", button.dataset.tab === tabId)); document.querySelectorAll(".tab-panel").forEach(panel => panel.classList.toggle("hidden", panel.id !== `tab-${tabId}`)); }
 document.addEventListener("DOMContentLoaded", () => {
-  initData(); byId("admin-unlock-btn").addEventListener("click", unlockAdmin); byId("adminPinInput").addEventListener("keydown", event => { if (event.key === "Enter") unlockAdmin(); }); byId("admin-logout-btn").addEventListener("click", logoutAdmin);
+  initData(); byId("admin-logout-btn").addEventListener("click", logoutAdmin);
   byId("btn-close-seat").addEventListener("click", closeSeatDetail); document.querySelectorAll(".nav-tabs .tab-btn").forEach(button => button.addEventListener("click", () => showTab(button.dataset.tab)));
   byId("qa-add-member").addEventListener("click", () => { showTab("members"); openAddMember(); }); byId("qa-view-seats").addEventListener("click", () => showTab("seats")); byId("open-add-member").addEventListener("click", openAddMember); byId("cancel-add-member").addEventListener("click", closeAddMember); byId("add-member-card").addEventListener("submit", saveMember);
   byId("capacity-form").addEventListener("submit", updateCapacity); byId("payment-form").addEventListener("submit", savePayment); byId("cancel-payment").addEventListener("click", closePaymentForm);
