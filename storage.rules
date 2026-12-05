@@ -14,7 +14,7 @@ service firebase.storage {
     match /member-photos/{memberId}/{fileName} {
       allow read: if isOwner() || isActiveStaff();
       allow create, update: if (isOwner() || isActiveStaff())
-        && request.resource.size <= 500 * 1024
+        && request.resource.size <= 50 * 1024
         && request.resource.contentType == 'image/jpeg';
       allow delete: if isOwner() || isActiveStaff();
     }

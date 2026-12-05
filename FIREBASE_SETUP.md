@@ -8,14 +8,14 @@ Firebase Authentication, Firestore, and member-photo Storage integration are in 
 2. In **Authentication → Users**, confirm the owner account `atiqulalam143@gmail.com` exists and has UID `UaZp8Zlxm6eBt9Tvohtw7M8xLw42`.
 3. In **Authentication → Settings → Authorized domains**, ensure `ss-library-three.vercel.app` is listed.
 4. Open **Firestore → Rules**, publish `firestore.rules`.
-5. Open **Storage → Get started** if Storage has not been enabled. In **Storage → Rules**, publish `storage.rules`. Storage security rules allow only the fixed owner or active staff, and accept JPEGs up to 500 KiB.
-6. Enable Email/Password sign-in if not already enabled. Deploy the site to Vercel and open it over HTTPS.
+5. Open **Storage → Get started** if needed, then publish `storage.rules` in **Storage → Rules**. The rule permits only the owner or active staff and limits JPEG uploads to 50 KiB.
+6. Deploy the site to Vercel and open it over HTTPS.
 
 ## Member photos
 
-The optional member photo field on Add/Edit Member supports camera capture on compatible mobile devices. Before upload, the browser resizes the photo to at most 900 px on its longest side and compresses it to JPEG (maximum 450 KiB). The photo is stored under `member-photos/{memberId}/...`; its Storage path and download URL are stored on the member record in Firestore. Replacing a photo deletes the previous object after the new member record is saved. Removing a member also deletes that member's photo from Storage.
+The optional member photo field supports camera capture on compatible mobile devices. Before upload, the browser resizes the image and iteratively reduces JPEG quality and dimensions until the image is **50 KiB or less**. If it cannot meet that limit, it asks the user to select a simpler/smaller photo and does not upload it. Storage Rules enforce the same 50 KiB maximum. Photos are stored under `member-photos/{memberId}/...`; the path and download URL are stored on the member record. Replacing a photo deletes the previous object after the updated member record is saved. Removing a member also deletes that member's photo from Storage.
 
-Photos can contain personal data. Obtain the member's consent, limit staff access appropriately, and avoid using photos for identity documents. Firebase download URLs contain access tokens and should be treated as private links; rotating/revoking Storage access does not make an already-shared token URL secret again.
+Photos can contain personal data. Obtain consent, restrict staff access, and avoid using photos for identity documents. Firebase download URLs contain access tokens and should be treated as private links.
 
 ## Invite staff
 
@@ -25,5 +25,5 @@ After the owner signs in, go to **Members → Staff access**, enter each staff e
 
 - Firebase Web config is public client configuration, not an admin credential. Never put service-account keys in browser code.
 - Firestore rules restrict library state to the fixed owner UID or an active staff profile. Storage rules separately restrict photo files to the same users.
-- Local records are deliberately not copied to Firestore by this integration.
-- Firebase Storage availability, quotas, and pricing depend on the project's bucket configuration and current Firebase plan; verify in Firebase Console before enabling uploads. The app enforces a 450 KiB compressed-photo target and 500 KiB Storage Rules maximum.
+- Existing browser records are not migrated to Firestore by this integration.
+- Firebase Storage availability, quotas, and pricing depend on the project's bucket configuration and current Firebase plan; verify in Firebase Console.
