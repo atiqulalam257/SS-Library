@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null
+        && request.auth.uid == 'UaZp8Zlxm6eBt9Tvohtw7M8xLw42';
+    }
+    function isActiveStaff(libraryId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/libraries/$(libraryId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/libraries/$(libraryId)/members/$(request.auth.uid)).data.role == 'staff'
+        && get(/databases/$(database)/documents/libraries/$(libraryId)/members/$(request.auth.uid)).data.active == true;
+    }
+    match /libraries/{libraryId}/state/{stateId} {
+      allow read, write: if libraryId == 'ss-library' && (isOwner() || isActiveStaff(libraryId));
+    }
+    match /libraries/{libraryId}/invites/{email} {
+      // Signup checks one exact invite document before creating an Auth account.
+      // Keep collection listing private; this reveals only whether a guessed email was invited.
+      allow get: if libraryId == 'ss-library'
+        && (isOwner() || request.auth == null || request.auth.token.email == email);
+      allow list: if libraryId == 'ss-library' && isOwner();
+      allow create, update, delete: if libraryId == 'ss-library' && isOwner();
+    }
+    match /libraries/{libraryId}/members/{userId} {
+      allow read: if libraryId == 'ss-library' && (isOwner() || (request.auth != null && request.auth.uid == userId));
+      allow create: if libraryId == 'ss-library' && isOwner();
+      allow create: if libraryId == 'ss-library'
+        && request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.role == 'staff'
+        && request.resource.data.active == true
+        && request.resource.data.email == request.auth.token.email
+        && exists(/databases/$(database)/documents/libraries/$(libraryId)/invites/$(request.auth.token.email))
+        && get(/databases/$(database)/documents/libraries/$(libraryId)/invites/$(request.auth.token.email)).data.active == true;
+      allow update, delete: if libraryId == 'ss-library' && isOwner();
+    }
+  }
+}
