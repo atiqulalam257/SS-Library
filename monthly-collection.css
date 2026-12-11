@@ -1,9 +1,4 @@
-/* The old static PIN markup is retained only for backward-compatible HTML; hide it.
-   Firebase email/password fields are injected separately and remain visible. */
+/* Sub-admin management and login styling */
 #login-gate .card > .form-group:has(#adminPinInput),
 #login-gate #admin-unlock-btn,
 #login-gate #pinError { display: none !important; }
-
-#firebase-login-form {
-  margin-top: 15px;
-}
