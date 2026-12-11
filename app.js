@@ -1,3 +1,27 @@
+
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.10.0/firebase-app.js';
+import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/9.10.0/firebase-auth.js';
+import { getFirestore } from 'https://www.gstatic.com/firebasejs/9.10.0/firebase-firestore.js';
+import { firebaseConfig } from './firebase-config.js';
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+onAuthStateChanged(auth, (user) => {
+    if (user) {
+        // User is signed in, redirect to dashboard or show admin features
+        console.log("User logged in:", user.uid);
+        // Implement redirect logic here, e.g., window.location.href = 'dashboard.html';
+    } else {
+        // User is signed out
+        console.log("User signed out.");
+        // Implement redirect to login if not on login page
+    }
+});
+
+// Export auth and db if needed in other files
+// export { auth, db };
 // SS Library admin app. Authentication is handled by Firebase; app records are synchronized by the Firebase bridge.
 const CONFIG = { seatKey: "alamLibrarySeats", memberKey: "alamLibraryMembers", capacityKey: "alamLibrarySeatCapacity", paymentKey: "alamLibraryPayments", defaultCapacity: 500, defaultFee: 500 };
 
