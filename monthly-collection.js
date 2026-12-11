@@ -37,8 +37,8 @@
   async function syncState() {
     try {
       if (!window.firebase?.apps?.length) return;
-      const db = firebase.firestore(firebase.app()), keys = ["alamLibrarySeats", MEMBER_KEY, PAYMENT_KEY, BOOKING_KEY, "alamLibrarySeatCapacity", "removed"], state = {};
-      keys.forEach(key => { try { state[key] = JSON.parse(localStorage.getItem(key) || (key === "alamLibrarySeatCapacity" ? "500" : key === "removed" ? '"1234"' : "[]")); } catch { state[key] = []; } });
+      const db = firebase.firestore(firebase.app()), keys = ["alamLibrarySeats", MEMBER_KEY, PAYMENT_KEY, BOOKING_KEY, "alamLibrarySeatCapacity", "alamLibraryAdminPin"], state = {};
+      keys.forEach(key => { try { state[key] = JSON.parse(localStorage.getItem(key) || (key === "alamLibrarySeatCapacity" ? "500" : key === "alamLibraryAdminPin" ? '"1234"' : "[]")); } catch { state[key] = []; } });
       await db.collection("libraries").doc("ss-library").collection("state").doc("current").set({ ...state, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
     } catch (error) { console.warn("Booking balance saved locally; cloud sync failed", error); }
   }
@@ -111,25 +111,12 @@
       if (event.target.id !== "add-member-card" || !$("m-booking-paid-now")) return;
       const total = Number($("m-booking-amount")?.value) || 0, paid = Number($("m-booking-paid-now").value) || 0, selectedStatus = $("m-booking-payment")?.value || "pending";
       if (paid < 0 || paid > total) { event.preventDefault(); event.stopImmediatePropagation(); alert(`Amount paid now must be between ₹0 and ${money(total)}.`); return; }
-      if (selectedStatus === "partial" && !(paid > 0 && paid < total) || selectedStatus === "pending" && paid !== 0 || selectedStatus === "paid" && paid !== total) { event.preventDefault(); event.stopImmediatePropagation(); alert("Payment status must match the amount paid: Pending = ₹0, Partial = some amount, Paid = full amount."); return; }
-      const memberId = Number($("m-id")?.value), name = $("m-name")?.value.trim(), selectedSeat = Number($("m-seat")?.value), type = $("m-booking-type")?.value, startAt = new Date($("m-booking-start")?.value).getTime(), createdBefore = readBookings().map(item => item.id), snapshot = { memberId, name, selectedSeat, type, startAt, total, requestedPaid: paid, createdBefore, at: Date.now() };
-      const deadline = Date.now() + 30000, timer = setInterval(() => {
-        const bookings = readBookings(), booking = bookings.find(item => item.status !== "cancelled" && Number(item.seatId) === selectedSeat && String(item.type) === type && Number(item.startAt) === startAt && Math.abs(Number(item.amount) - total) < 0.001 && (memberId ? String(item.memberId) === String(memberId) : item.name === name && !createdBefore.includes(item.id)));
-        if (booking && (Number(booking.updatedAt || booking.createdAt || 0) >= snapshot.at - 5000 || !createdBefore.includes(booking.id))) {
-          clearInterval(timer); const oldPaid = paidAmount(booking), nextPaid = Math.max(oldPaid, snapshot.requestedPaid); booking.paidAmount = nextPaid; booking.paymentStatus = paymentStatus(booking);
-          if (nextPaid > oldPaid) addReceipt(booking, nextPaid - oldPaid, "Booking payment", "Initial payment recorded with member booking");
-          localStorage.setItem(BOOKING_KEY, JSON.stringify(bookings)); renderBookingBalances(); renderMonthlyCollection(); window.renderAll?.(); syncState(); window.dispatchEvent(new Event("bookingpaymentchange"));
-        } else if (Date.now() > deadline) clearInterval(timer);
-      }, 150);
-    }, true);
+      if (selectedStatus === "partial" && !(paid > 0 && paid < total) || selectedStatus === "pending" && paid !== 0 || selectedStatus === "paid" && paid !== total) { event.preventDefault(); event.stopImmediatePropagation(); alert("Payment status must match the amount paid."); return; }
+      const members = readArray(MEMBER_KEY), booking = { id: `BK-${Date.now()}`, seatId: $("m-seat")?.value, amount: total, paidAmount: paid, paymentStatus: selectedStatus, startAt: Date.now(), endAt: Date.now() + 2592000000, status: "active" };
+      if (paid > 0) addReceipt({ ...booking, name: $("m-name")?.value, phone: $("m-phone")?.value }, paid, "Cash", "Initial booking payment");
+      const bookings = readBookings(); bookings.push(booking); localStorage.setItem(BOOKING_KEY, JSON.stringify(bookings));
+    });
   }
-  document.addEventListener("DOMContentLoaded", () => {
-    ensureBalanceSection(); installInitialPaymentCapture(); setupEditPayment();
-    const form = $("add-member-card"); if (form) new MutationObserver(setupInitialPaymentField).observe(form, { childList: true, subtree: true }); setupInitialPaymentField();
-    renderBookingBalances(); renderMonthlyCollection(); $("collection-month")?.addEventListener("change", renderMonthlyCollection);
-    const receipts = $("receipts-list"); if (receipts) new MutationObserver(renderMonthlyCollection).observe(receipts, { childList: true });
-    window.addEventListener("storage", event => { if ([PAYMENT_KEY, BOOKING_KEY, MEMBER_KEY].includes(event.key)) { renderMonthlyCollection(); renderBookingBalances(); } });
-    const detail = $("seat-detail"); if (detail) new MutationObserver(syncSeatStatus).observe(detail, { childList: true, subtree: true }); $("seat-grid")?.addEventListener("click", () => setTimeout(syncSeatStatus, 60));
-    window.addEventListener("bookingpaymentchange", () => { renderBookingBalances(); renderMonthlyCollection(); syncSeatStatus(); });
-  });
+  window.addEventListener("DOMContentLoaded", () => { renderMonthlyCollection(); ensureBalanceSection(); renderBookingBalances(); setupEditPayment(); installInitialPaymentCapture(); });
+  window.renderAll = () => { renderMonthlyCollection(); renderBookingBalances(); };
 })();
